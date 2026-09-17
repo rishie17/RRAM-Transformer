@@ -31,6 +31,11 @@ class TrainerConfig:
     use_amp: bool = True
     rows: int = config.CROSSBAR_ROWS
     cols: int = config.CROSSBAR_COLS
+    # Scoring vocabulary. Defaults describe the RRAM fault taxonomy; the wafer
+    # pretraining stage overrides all three (see scripts/pretrain_wafer.py).
+    ignore_index: int = -100
+    class_names: Optional[dict] = None
+    none_idx: Optional[int] = None
 
 
 def _cosine_warmup_lr(step: int, warmup_steps: int, total_steps: int) -> float:
@@ -48,6 +53,7 @@ class Trainer:
         val_dataset,
         trainer_config: TrainerConfig = TrainerConfig(),
         device: Optional[str] = None,
+        loss_fn: Optional[nn.Module] = None,
     ):
         self.model = model
         self.cfg = trainer_config
@@ -63,8 +69,12 @@ class Trainer:
             val_dataset, batch_size=self.cfg.batch_size, shuffle=False
         )
 
-        class_weights = class_weights_from_config(self.device)
-        self.loss_fn = WeightedCrossEntropyLoss(class_weights)
+        if loss_fn is None:
+            loss_fn = WeightedCrossEntropyLoss(
+                class_weights_from_config(self.device),
+                ignore_index=self.cfg.ignore_index,
+            )
+        self.loss_fn = loss_fn.to(self.device)
 
         self.optimizer = torch.optim.AdamW(
             self.model.parameters(),
@@ -134,8 +144,18 @@ class Trainer:
             logits, loss = self._run_batch(batch, train=False)
             target = batch["target"].to(self.device)
             total_loss += loss.item()
-            total_acc += fault_type_accuracy(logits, target)["overall"]
-            total_dre += defect_rate_error(logits, target)
+            total_acc += fault_type_accuracy(
+                logits,
+                target,
+                class_names=self.cfg.class_names,
+                ignore_index=self.cfg.ignore_index,
+            )["overall"]
+            total_dre += defect_rate_error(
+                logits,
+                target,
+                none_idx=self.cfg.none_idx,
+                ignore_index=self.cfg.ignore_index,
+            )
 
         n = len(self.val_loader)
         return {

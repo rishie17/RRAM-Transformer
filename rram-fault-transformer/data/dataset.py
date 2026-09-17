@@ -104,6 +104,81 @@ class FaultDistributionDataset(Dataset):
         }
 
 
+class WaferPretrainDataset(Dataset):
+    """Wraps one split of the cached MixedWM38 wafer-map tensors.
+
+    Deliberately does no splitting and no augmentation: the cache is already
+    split by source wafer (so the 8 dihedral variants of a map cannot straddle
+    train/val) and already carries those 8 variants. Re-augmenting here would
+    only re-randomize orientations the cache already covers.
+
+    Each item matches FaultDistributionDataset's contract:
+        conditioning: FloatTensor (3,) [defect_rate, clustering_strength, sa1_ratio]
+        target: LongTensor (size*size,) class codes, row-major
+    """
+
+    def __init__(self, tokens: np.ndarray, conditioning: np.ndarray, size: int):
+        if tokens.shape[1] != size * size:
+            raise ValueError(
+                f"tokens are {tokens.shape[1]} wide, expected {size * size} for {size}x{size}"
+            )
+        if len(tokens) != len(conditioning):
+            raise ValueError(
+                f"tokens/conditioning length mismatch: {len(tokens)} vs {len(conditioning)}"
+            )
+        self.tokens = tokens
+        self.conditioning = np.ascontiguousarray(conditioning, dtype=np.float32)
+        self.size = size
+
+    def __len__(self) -> int:
+        return len(self.tokens)
+
+    def __getitem__(self, idx: int):
+        return {
+            "conditioning": torch.from_numpy(self.conditioning[idx]),
+            "target": torch.from_numpy(self.tokens[idx].astype(np.int64)),
+            "rows": self.size,
+            "cols": self.size,
+        }
+
+
+def load_wafer_pretrain(path: str) -> tuple[dict, dict]:
+    """Load the wafer pretraining cache into {split: WaferPretrainDataset}.
+
+    Returns (datasets, meta). Conditioning columns that are a constant
+    sentinel carry no gradient signal; `meta['dead_cond_columns']` names them
+    so the caller can report it rather than silently training on a dead input.
+    """
+    import pickle
+
+    with open(path, "rb") as f:
+        cache = pickle.load(f)
+
+    meta = dict(cache["meta"])
+    size = meta["size"]
+    datasets = {
+        split: WaferPretrainDataset(
+            cache[split]["tokens"], cache[split]["conditioning"], size
+        )
+        for split in ("train", "val", "test")
+        if split in cache
+    }
+
+    train_cond = cache["train"]["conditioning"]
+    meta["dead_cond_columns"] = [
+        meta["cond_keys"][i]
+        for i in range(train_cond.shape[1])
+        if np.unique(train_cond[:, i]).size == 1
+    ]
+    return datasets, meta
+
+
+def wafer_class_counts(dataset: WaferPretrainDataset, num_classes: int) -> torch.Tensor:
+    """Total token count per class across the split, for loss weighting."""
+    counts = np.bincount(dataset.tokens.reshape(-1), minlength=num_classes)
+    return torch.from_numpy(counts)
+
+
 def split_dataset(
     samples: Sequence[FaultDistribution],
     split: tuple[float, float, float] = config.TRAIN_VAL_TEST_SPLIT,

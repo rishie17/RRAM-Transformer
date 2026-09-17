@@ -30,10 +30,39 @@ def class_weights_from_config(
     return weights
 
 
+def class_weights_from_counts(
+    counts: torch.Tensor,
+    device: torch.device,
+    ignore_index: int = -100,
+) -> torch.Tensor:
+    """Inverse-frequency weights normalized to mean 1.0 over the scored
+    classes. `ignore_index`, and any class absent from `counts`, gets
+    weight 0 so a miscounted class can never silently dominate.
+
+    Preferred over `class_weights_from_config` when real label counts are
+    available: the wafer stage's healthy/faulty split is ~68/32, where the
+    10x fault weight tuned for sparse RRAM defects would badly over-predict.
+    """
+    counts = counts.to(device=device, dtype=torch.float)
+    scored = counts > 0
+    if 0 <= ignore_index < counts.numel():
+        scored[ignore_index] = False
+
+    weights = torch.zeros_like(counts)
+    weights[scored] = 1.0 / counts[scored]
+    weights[scored] /= weights[scored].mean()
+    return weights
+
+
 class WeightedCrossEntropyLoss(nn.Module):
-    def __init__(self, class_weights: torch.Tensor | None = None):
+    def __init__(
+        self,
+        class_weights: torch.Tensor | None = None,
+        ignore_index: int = -100,
+    ):
         super().__init__()
-        self.class_weights = class_weights
+        self.register_buffer("class_weights", class_weights)
+        self.ignore_index = ignore_index
 
     def forward(self, logits: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
         """logits: (batch, seq_len, num_fault_types), target: (batch, seq_len)"""
@@ -41,6 +70,7 @@ class WeightedCrossEntropyLoss(nn.Module):
             logits.reshape(-1, logits.shape[-1]),
             target.reshape(-1),
             weight=self.class_weights,
+            ignore_index=self.ignore_index,
         )
 
 
@@ -48,14 +78,26 @@ class FocalLoss(nn.Module):
     """Multi-class focal loss (Lin et al. 2017): down-weights well-classified
     (typically majority "none") examples via (1-p_t)^gamma."""
 
-    def __init__(self, gamma: float = 2.0, class_weights: torch.Tensor | None = None):
+    def __init__(
+        self,
+        gamma: float = 2.0,
+        class_weights: torch.Tensor | None = None,
+        ignore_index: int = -100,
+    ):
         super().__init__()
         self.gamma = gamma
-        self.class_weights = class_weights
+        self.register_buffer("class_weights", class_weights)
+        self.ignore_index = ignore_index
 
     def forward(self, logits: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
         logits = logits.reshape(-1, logits.shape[-1])
         target = target.reshape(-1)
+
+        keep = target != self.ignore_index
+        if not keep.any():
+            return logits.sum() * 0.0
+        logits = logits[keep]
+        target = target[keep]
 
         log_probs = F.log_softmax(logits, dim=-1)
         probs = log_probs.exp()

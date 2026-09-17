@@ -9,19 +9,33 @@ import config
 
 
 @torch.no_grad()
-def fault_type_accuracy(logits: torch.Tensor, target: torch.Tensor) -> dict[str, float]:
+def fault_type_accuracy(
+    logits: torch.Tensor,
+    target: torch.Tensor,
+    class_names: dict[str, int] | None = None,
+    ignore_index: int = -100,
+) -> dict[str, float]:
     """Overall and per-class accuracy.
 
     logits: (batch, seq_len, num_fault_types), target: (batch, seq_len)
     Returns {'overall': ..., 'SA0': ..., 'SA1': ..., ...} (NaN for classes
-    absent from this batch).
+    absent from this batch). Positions equal to `ignore_index` are excluded,
+    so 'overall' matches whatever the loss actually scored.
     """
+    if class_names is None:
+        class_names = config.FAULT_TYPE_TO_IDX
+
     preds = logits.argmax(dim=-1)
     correct = preds == target
+    scored = target != ignore_index
 
-    result = {"overall": correct.float().mean().item()}
-    for name, idx in config.FAULT_TYPE_TO_IDX.items():
-        mask = target == idx
+    result = {
+        "overall": correct[scored].float().mean().item()
+        if scored.any()
+        else float("nan")
+    }
+    for name, idx in class_names.items():
+        mask = (target == idx) & scored
         if mask.sum() == 0:
             result[name] = float("nan")
         else:
@@ -30,14 +44,26 @@ def fault_type_accuracy(logits: torch.Tensor, target: torch.Tensor) -> dict[str,
 
 
 @torch.no_grad()
-def defect_rate_error(logits: torch.Tensor, target: torch.Tensor) -> float:
+def defect_rate_error(
+    logits: torch.Tensor,
+    target: torch.Tensor,
+    none_idx: int | None = None,
+    ignore_index: int = -100,
+) -> float:
     """Mean absolute error between predicted and target defect rate
-    (fraction of non-'none' cells), averaged over the batch."""
-    none_idx = config.FAULT_TYPE_TO_IDX["none"]
+    (fraction of scored cells that are not `none_idx`), averaged over the
+    batch. Positions equal to `ignore_index` are excluded from both the
+    numerator and the denominator, so a map's rate is measured over real
+    cells rather than diluted by masked-out padding."""
+    if none_idx is None:
+        none_idx = config.FAULT_TYPE_TO_IDX["none"]
     preds = logits.argmax(dim=-1)
 
-    pred_rate = (preds != none_idx).float().mean(dim=1)
-    target_rate = (target != none_idx).float().mean(dim=1)
+    scored = (target != ignore_index).float()
+    denom = scored.sum(dim=1).clamp_min(1.0)
+
+    pred_rate = (((preds != none_idx).float()) * scored).sum(dim=1) / denom
+    target_rate = (((target != none_idx).float()) * scored).sum(dim=1) / denom
 
     return (pred_rate - target_rate).abs().mean().item()
 

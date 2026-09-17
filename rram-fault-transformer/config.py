@@ -78,6 +78,22 @@ TRAIN_VAL_TEST_SPLIT = (0.8, 0.1, 0.1)
 RANDOM_SEED = 42
 
 # --------------------------------------------------------------------------
+# Wafer-map pretraining stage (MixedWM38 -> outputs/wafer_pretrain.pkl)
+# --------------------------------------------------------------------------
+# A separate 3-class vocabulary from FAULT_TYPES above: the wafer stage
+# teaches spatial defect structure, not RRAM fault taxonomy. `no-cell` is the
+# off-disc boundary — it stays in the model INPUT as context but is masked out
+# of the loss (WAFER_IGNORE_INDEX) so the model never learns to draw the disc.
+WAFER_CLASSES = {"no-cell": 0, "healthy": 1, "faulty": 2}
+WAFER_NUM_CLASSES = len(WAFER_CLASSES)
+WAFER_IGNORE_INDEX = WAFER_CLASSES["no-cell"]
+WAFER_HEALTHY_IDX = WAFER_CLASSES["healthy"]
+
+WAFER_SIZE = 32  # see CLAUDECODE_WAFER_PREPROCESSING.md: 16x16 destroys edge rings
+WAFER_COND_KEYS = ["defect_rate", "clustering_strength", "sa1_ratio"]
+WAFER_NUM_COND_PARAMS = len(WAFER_COND_KEYS)
+
+# --------------------------------------------------------------------------
 # Model
 # --------------------------------------------------------------------------
 D_MODEL = 128
