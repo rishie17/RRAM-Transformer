@@ -1,0 +1,10 @@
+# Datasets and caches exceed GitHub's 100MB file limit — rebuild with
+# Preprocessing-wafer/preprocess_wafer.py rather than committing them.
+*.npz
+*.pkl
+raw_data/
+__pycache__/
+*.pyc
+.venv/
+checkpoints/
+runs/

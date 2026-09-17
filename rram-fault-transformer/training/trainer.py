@@ -95,6 +95,7 @@ class Trainer:
 
         os.makedirs(self.cfg.checkpoint_dir, exist_ok=True)
         self._global_step = 0
+        self._epoch = 0
         self._best_val_loss = float("inf")
         self._epochs_without_improvement = 0
 
@@ -170,14 +171,49 @@ class Trainer:
             {
                 "model_state_dict": self.model.state_dict(),
                 "optimizer_state_dict": self.optimizer.state_dict(),
+                "scheduler_state_dict": self.scheduler.state_dict(),
+                "scaler_state_dict": self.scaler.state_dict(),
                 "global_step": self._global_step,
+                "epoch": self._epoch,
+                "best_val_loss": self._best_val_loss,
             },
             path,
         )
         return path
 
+    def load_checkpoint(self, path: str) -> None:
+        """Restore a run in place: weights, optimizer, LR schedule and epoch.
+
+        Resuming from only the weights silently restarts the cosine schedule
+        and the early-stop counter, which quietly undoes most of a long run.
+        """
+        ckpt = torch.load(path, map_location=self.device, weights_only=False)
+        self.model.load_state_dict(ckpt["model_state_dict"])
+        self.optimizer.load_state_dict(ckpt["optimizer_state_dict"])
+        self.scheduler.load_state_dict(ckpt["scheduler_state_dict"])
+        self.scaler.load_state_dict(ckpt["scaler_state_dict"])
+        self._global_step = ckpt["global_step"]
+        self._epoch = ckpt["epoch"] + 1
+        self._best_val_loss = ckpt["best_val_loss"]
+        print(
+            f"resumed {path} at epoch {self._epoch} "
+            f"(step {self._global_step}, best val {self._best_val_loss:.4f})"
+        )
+
+    def _log_epoch(self, epoch: int, train_loss: float, val: dict) -> None:
+        """Append one row to metrics.csv — the source for the report figures."""
+        path = os.path.join(self.cfg.checkpoint_dir, "metrics.csv")
+        new = not os.path.exists(path)
+        with open(path, "a") as f:
+            if new:
+                f.write("epoch,train_loss,val_loss,val_acc,defect_rate_err\n")
+            f.write(
+                f"{epoch},{train_loss:.6f},{val['loss']:.6f},"
+                f"{val['accuracy']:.6f},{val['defect_rate_error']:.6f}\n"
+            )
+
     def fit(self) -> None:
-        for epoch in range(self.cfg.num_epochs):
+        for epoch in range(self._epoch, self.cfg.num_epochs):
             train_loss = self.train_epoch()
             val_metrics = self.validate()
 
@@ -189,6 +225,8 @@ class Trainer:
             )
             self.writer.add_scalar("val/loss", val_metrics["loss"], epoch)
             self.writer.add_scalar("val/accuracy", val_metrics["accuracy"], epoch)
+            self._epoch = epoch
+            self._log_epoch(epoch, train_loss, val_metrics)
 
             if val_metrics["loss"] < self._best_val_loss:
                 self._best_val_loss = val_metrics["loss"]

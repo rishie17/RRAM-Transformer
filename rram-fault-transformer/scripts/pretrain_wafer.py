@@ -42,6 +42,13 @@ def main() -> None:
         help="train on only the first N samples of each split (smoke runs)",
     )
     parser.add_argument("--warmup-steps", type=int, default=config.WARMUP_STEPS)
+    parser.add_argument(
+        "--resume",
+        nargs="?",
+        const="last",
+        default=None,
+        help="resume from <checkpoint-dir>/<tag>.pt (default tag: last)",
+    )
     parser.add_argument("--checkpoint-dir", type=str, default=config.CHECKPOINT_DIR)
     parser.add_argument("--log-dir", type=str, default=config.LOG_DIR)
     args = parser.parse_args()
@@ -101,6 +108,8 @@ def main() -> None:
         log_dir=args.log_dir,
     )
     trainer = Trainer(model, train_ds, val_ds, trainer_cfg, loss_fn=loss_fn)
+    if args.resume:
+        trainer.load_checkpoint(os.path.join(args.checkpoint_dir, f"{args.resume}.pt"))
     print(f"Training on device: {trainer.device}")
     trainer.fit()
 
