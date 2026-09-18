@@ -2,6 +2,7 @@
 # Preprocessing-wafer/preprocess_wafer.py rather than committing them.
 *.npz
 *.pkl
+*.pt
 raw_data/
 __pycache__/
 *.pyc
