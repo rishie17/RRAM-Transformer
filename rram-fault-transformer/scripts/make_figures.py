@@ -109,22 +109,19 @@ def maps(ckpt_path: str, ds, size: int, out: str, n: int = 6) -> None:
     gen = model.generate(cond, size, size, greedy=False, temperature=1.0)
     gen = gen.cpu().numpy().reshape(n, size, size)
 
-    # The disc boundary is geometry, not something the model is trained to draw,
-    # so paste it back from the real map rather than scoring the model on it.
-    for i in range(n):
-        gen[i][real[i] == config.WAFER_IGNORE_INDEX] = config.WAFER_IGNORE_INDEX
-
-    fig = plt.figure(figsize=(2.0 * n, 4.6))
+    fig = plt.figure(figsize=(2.0 * n, 5.4))
     rt = [f"defect {c[0]:.2f}  clust {c[1]:.2f}" for c in cond.cpu().numpy()]
     _grid(fig, real, rt, 0, 2, n, "Real")
-    gt = [f"faulty {(g[r != 0] == 2).mean():.2f}" for g, r in zip(gen, real)]
+    gt = [f"faulty {(g == 2).mean():.2f}" for g in gen]
     _grid(fig, gen, gt, 1, 2, n, "Generated")
-    fig.suptitle("Wafer defect maps: ground truth vs. model samples",
-                 fontsize=12, fontweight="bold", y=1.0)
+    fig.suptitle("Wafer defect maps: ground truth vs. model samples\n"
+                 "Generated maps are dense by design — the model emits no off-disc "
+                 "class, which is what a full crossbar needs",
+                 fontsize=12, fontweight="bold", y=1.02)
     handles = [plt.Rectangle((0, 0), 1, 1, fc=c) for c in (NO_CELL, HEALTHY, FAULTY)]
     fig.legend(handles, ["no-cell (off-disc)", "healthy", "faulty"],
-               loc="lower center", ncol=3, frameon=False, bbox_to_anchor=(0.5, -0.04))
-    fig.tight_layout()
+               loc="lower center", ncol=3, frameon=False, bbox_to_anchor=(0.5, -0.02))
+    fig.tight_layout(rect=(0, 0.03, 1, 0.92), h_pad=3.0)
     fig.savefig(out, bbox_inches="tight")
     print(f"  wrote {out}")
 
