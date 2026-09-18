@@ -1,0 +1,15 @@
+wafer pretrain before on-disc relabel + FiLM; clustering knob slope ~0.26, saturates >0.40.
+
+Archived 2026-09-18. Contents:
+  best.pt            epoch 6 of a 10-epoch run, 6,452,739 params (d_model=256, n_layers=8)
+  wafer_pretrain.pkl v1 cache, clustering_strength computed over the WHOLE grid
+  wafer.py           v1 preprocessing, morans_i counts off-disc no-cell as not-faulty
+  config.py          v1 preprocessing config
+  metrics.csv        v1 training curve
+  DEMO.md            v1 demo runbook and measured numbers
+
+Measured v1 behaviour (defect_rate fixed 0.30, clustering swept):
+  asked 0.00 0.10 0.20 0.30 0.40 0.50
+  got   0.023 0.045 0.083 0.132 0.146 0.137
+  correlation 0.947, slope 0.263, saturates past 0.40.
+Real wafers Moran's I 0.245 whole-grid / 0.201 on-disc.

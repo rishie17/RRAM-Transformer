@@ -117,7 +117,7 @@ def main():
     with open(out, "wb") as fh:
         pickle.dump(payload, fh, protocol=pickle.HIGHEST_PROTOCOL)
 
-    stats_path = out.with_name("stats.json")
+    stats_path = out.with_name(out.stem + "_stats.json")
     with open(stats_path, "w") as fh:
         json.dump(stats, fh, indent=2)
 

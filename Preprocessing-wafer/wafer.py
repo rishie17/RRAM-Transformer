@@ -57,43 +57,61 @@ def resize_nn_batch(maps, size=config.WAFER_SIZE):
 
 
 def morans_i(m):
-    """Moran's I of the faulty mask under 4-connected adjacency.
+    """Moran's I of the faulty mask over LIVE cells, 4-connected adjacency.
 
     Positive = faults cluster spatially, ~0 = spatially random, negative =
-    faults spread apart. Vectorized restatement of
-    ``evaluation/compare.py::spatial_autocorrelation`` -- same formula, same
-    adjacency, each undirected pair counted once -- so wafer-stage and
-    RRAM-stage clustering numbers stay comparable.
+    faults spread apart. Same formula and adjacency as
+    ``evaluation/compare.py::spatial_autocorrelation``, each undirected pair
+    counted once, so wafer-stage and RRAM-stage numbers stay comparable -- on
+    a crossbar every cell is live, so this reduces exactly to that function.
 
-    The mask spans the whole grid, so no-cell background counts as
-    not-faulty, matching the RRAM-side convention.
+    no-cell is excluded from the value vector AND the neighbour graph. Counting
+    the off-disc background as coherent not-faulty inflated the label (18% of
+    its value was disc geometry) and pushed its range to 0.809, well past the
+    ~0.44 a dense generated map can physically reach -- so the model was
+    trained against partly unreachable targets and learned a ~0.26 slope.
     """
+    live = m != config.NO_CELL
+    n = int(live.sum())
+    if n == 0:
+        return float("nan")
+
     faulty = (m == config.FAULTY).astype(np.float64)
-    dev = faulty - faulty.mean()
+    dev = (faulty - faulty[live].mean()) * live
     denom = (dev ** 2).sum()
     if denom == 0:
         return float("nan")
 
     numer = (dev[:, :-1] * dev[:, 1:]).sum() + (dev[:-1, :] * dev[1:, :]).sum()
-    rows, cols = faulty.shape
-    weight_sum = rows * (cols - 1) + (rows - 1) * cols
-    return float((faulty.size / weight_sum) * (numer / denom))
+    weight_sum = (live[:, :-1] & live[:, 1:]).sum() + (live[:-1, :] & live[1:, :]).sum()
+    if weight_sum == 0:
+        return float("nan")
+    return float((n / weight_sum) * (numer / denom))
 
 
 def morans_i_batch(maps):
     """Vectorized :func:`morans_i` over a stack of maps ``(N, H, W)``."""
+    live = maps != config.NO_CELL
+    n = live.sum(axis=(1, 2))
     faulty = (maps == config.FAULTY).astype(np.float64)
-    n = faulty.shape[1] * faulty.shape[2]
-    dev = faulty - faulty.mean(axis=(1, 2), keepdims=True)
+
+    with np.errstate(divide="ignore", invalid="ignore"):
+        mean = np.where(n > 0, (faulty * live).sum(axis=(1, 2)) / np.maximum(n, 1), 0.0)
+    # Zeroing the deviation off-disc drops those cells from every pair product,
+    # so only the weight count needs the mask applied explicitly.
+    dev = (faulty - mean[:, None, None]) * live
     denom = (dev ** 2).sum(axis=(1, 2))
 
     numer = (dev[:, :, :-1] * dev[:, :, 1:]).sum(axis=(1, 2))
     numer += (dev[:, :-1, :] * dev[:, 1:, :]).sum(axis=(1, 2))
-    rows, cols = faulty.shape[1], faulty.shape[2]
-    weight_sum = rows * (cols - 1) + (rows - 1) * cols
+    weight_sum = (live[:, :, :-1] & live[:, :, 1:]).sum(axis=(1, 2))
+    weight_sum += (live[:, :-1, :] & live[:, 1:, :]).sum(axis=(1, 2))
 
     with np.errstate(divide="ignore", invalid="ignore"):
-        return np.where(denom == 0, np.nan, (n / weight_sum) * (numer / denom))
+        bad = (denom == 0) | (weight_sum == 0) | (n == 0)
+        return np.where(
+            bad, np.nan, (n / np.maximum(weight_sum, 1)) * (numer / np.maximum(denom, 1e-12))
+        )
 
 
 def is_mostly_healthy(m, thresh=config.HEALTHY_FILTER_THRESH):
