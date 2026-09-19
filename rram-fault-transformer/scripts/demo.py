@@ -53,7 +53,7 @@ def moran(grid: np.ndarray) -> float:
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--checkpoint", default="checkpoints/wafer/best.pt")
+    p.add_argument("--checkpoint", default="checkpoints/pretrain_v2/best.pt")
     p.add_argument("--defect-rate", type=float, default=0.30,
                    help="fraction of cells that should be faulty, 0-1")
     p.add_argument("--clustering", type=float, default=0.30,
