@@ -48,9 +48,12 @@ FAULT_FAMILY_WEIGHTS = {
     "Coupling": 0.10,  # coupling/bridge faults
 }
 
-# Within the SA family, relative weight of SA0 vs SA1/SA2/SA3 (SA0 = hard
-# short to ground, generally more common than the open-defect SA-L variants).
-SA_LEVEL_WEIGHTS = {0: 0.5, 1: 0.2, 2: 0.15, 3: 0.15}
+# Within the SA family, relative weight of SA0 vs SA1/SA2/SA3. Calibrated to
+# Chen's measured RRAM stuck-at split, ~9% SA1 against ~1.75% SA0 (a 5.14:1
+# ratio): in filamentary RRAM the open/high-resistance failure dominates the
+# short-to-ground one, which is the opposite of the earlier guess.
+SA_LEVEL_WEIGHTS = {0: 0.145, 1: 0.745, 2: 0.055, 3: 0.055}
+SA1_SA0_TARGET_RATIO = 9.0 / 1.75
 
 # --------------------------------------------------------------------------
 # Physical defect parameters
@@ -92,6 +95,29 @@ WAFER_HEALTHY_IDX = WAFER_CLASSES["healthy"]
 WAFER_SIZE = 32  # see CLAUDECODE_WAFER_PREPROCESSING.md: 16x16 destroys edge rings
 WAFER_COND_KEYS = ["defect_rate", "clustering_strength", "sa1_ratio"]
 WAFER_NUM_COND_PARAMS = len(WAFER_COND_KEYS)
+
+# --------------------------------------------------------------------------
+# RRAM fine-tuning stage
+# --------------------------------------------------------------------------
+# The first three entries deliberately match WAFER_COND_KEYS so the pretrained
+# conditioning projection warm-starts on them; the last four are new
+# per-mechanism knobs and are freshly initialised.
+RRAM_COND_KEYS = [
+    "defect_rate",
+    "clustering_strength",
+    "sa1_ratio",
+    "coupling_ratio",
+    "line_ratio",
+    "sw_ratio",
+    "deep_ratio",
+]
+RRAM_NUM_COND_PARAMS = len(RRAM_COND_KEYS)
+RRAM_SIZE = 32  # locked: same grid as the wafer stage, so positions transfer
+
+RRAM_DEFECT_RATE_RANGE = (0.02, 0.25)
+RRAM_COUPLING_FRAC_RANGE = (0.0, 0.35)  # share of the fault budget spent on bridges
+RRAM_LINE_PROB = 0.35                   # chance a map carries whole-line defects
+RRAM_MAX_LINES = 2
 
 # --------------------------------------------------------------------------
 # Model

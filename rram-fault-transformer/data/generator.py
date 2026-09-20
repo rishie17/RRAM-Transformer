@@ -165,6 +165,165 @@ def generate_fault_distribution(
     return FaultDistribution(fault_map=fault_map, metadata=metadata)
 
 
+def _morans_i(faulty: np.ndarray) -> float:
+    """Moran's I of the faulty mask — same formula as the wafer stage.
+
+    Every crossbar cell is live, so there is no mask term here; keeping the
+    formula identical is what makes wafer-stage and RRAM-stage clustering
+    numbers directly comparable.
+    """
+    f = faulty.astype(np.float64)
+    dev = f - f.mean()
+    den = (dev ** 2).sum()
+    if den == 0:
+        return 0.0
+    num = (dev[:, :-1] * dev[:, 1:]).sum() + (dev[:-1, :] * dev[1:, :]).sum()
+    rows, cols = f.shape
+    return float((f.size / (rows * (cols - 1) + (rows - 1) * cols)) * (num / den))
+
+
+def _sample_cell_types(rng: np.random.Generator, n: int) -> np.ndarray:
+    """Bulk version of fault_models.sample_fault_type — same probability model.
+
+    Per-cell Python calls cost ~10M iterations over a 10k-map set, so the same
+    direction-then-family draw is done vectorised here.
+    """
+    w = config.FAULT_FAMILY_WEIGHTS
+    positive = rng.random(n) < 0.5
+    out = np.empty(n, dtype=np.int64)
+
+    pos_fams = np.array([w["SA"], w["SW"], w["Deep"] * 0.5])
+    neg_fams = np.array([w["FW"], w["Deep"] * 0.5])
+    pos_pick = rng.choice(3, size=n, p=pos_fams / pos_fams.sum())
+    neg_pick = rng.choice(2, size=n, p=neg_fams / neg_fams.sum())
+
+    lv = np.array(list(config.SA_LEVEL_WEIGHTS.values()), dtype=np.float64)
+    sa_level = rng.choice(len(lv), size=n, p=lv / lv.sum())
+    idx = config.FAULT_TYPE_TO_IDX
+    sa_codes = np.array([idx[f"SA{k}"] for k in config.SA_LEVEL_WEIGHTS])
+
+    out[positive & (pos_pick == 0)] = 0  # placeholder, filled below
+    sa_mask = positive & (pos_pick == 0)
+    out[sa_mask] = sa_codes[sa_level[sa_mask]]
+    out[positive & (pos_pick == 1)] = idx["SW_slow"]
+    out[positive & (pos_pick == 2)] = idx["Deep0"]
+    out[~positive & (neg_pick == 0)] = idx["SW_fast"]
+    out[~positive & (neg_pick == 1)] = idx["Deep3"]
+    return out
+
+
+def generate_rram_map(size: int, rng: np.random.Generator) -> tuple[np.ndarray, dict]:
+    """One typed RRAM fault map with an honest defect rate.
+
+    The fault budget is drawn once from the requested defect_rate and then
+    *spent* on line defects, coupling pairs and single cells. The previous
+    generator added coupling on top of an already-placed defect mask, so the
+    produced rate overshot the requested one; here coupling is a type within
+    the budget, not extra faults.
+    """
+    idx = config.FAULT_TYPE_TO_IDX
+    n_cells = size * size
+    rate = rng.uniform(*config.RRAM_DEFECT_RATE_RANGE)
+    budget = int(round(rate * n_cells))
+
+    fault_map = np.zeros((size, size), dtype=np.int64)
+    taken = np.zeros((size, size), dtype=bool)
+    n_line = 0
+
+    # Whole-line opens/shorts: a failed wordline or bitline takes out its
+    # entire row or column, which is the case remapping schemes struggle with.
+    if rng.random() < config.RRAM_LINE_PROB and budget >= 2 * size:
+        for _ in range(int(rng.integers(1, config.RRAM_MAX_LINES + 1))):
+            if budget - n_line < size:
+                break
+            # Line opens vs shorts follow the same calibrated ratio as cell
+            # faults; a different split here quietly drags the global SA1:SA0
+            # away from the target, since one line contributes `size` cells.
+            p_sa1 = config.SA1_SA0_TARGET_RATIO / (config.SA1_SA0_TARGET_RATIO + 1)
+            code = idx["SA1"] if rng.random() < p_sa1 else idx["SA0"]
+            if rng.random() < 0.5:
+                r = int(rng.integers(0, size))
+                fault_map[r, :], taken[r, :] = code, True
+            else:
+                c = int(rng.integers(0, size))
+                fault_map[:, c], taken[:, c] = code, True
+            n_line = int(taken.sum())
+
+    weights = _spatial_defect_probability_map(size, size, rng).ravel()
+    weights[taken.ravel()] = 0.0
+    remaining = max(budget - int(taken.sum()), 0)
+
+    coupling_frac = rng.uniform(*config.RRAM_COUPLING_FRAC_RANGE)
+    n_couple = min(int(round(coupling_frac * remaining)) // 2 * 2, remaining)
+    n_single = remaining - n_couple
+
+    # Coupling faults are bridges, so they are placed as adjacent pairs; a
+    # probe later checks that they really do land next to each other.
+    placed_couple = 0
+    if n_couple >= 2 and weights.sum() > 0:
+        # Only cells still free carry weight, so the shuffle is over those;
+        # sampling over the whole grid would ask for more non-zero entries
+        # than remain once line defects have claimed their rows and columns.
+        candidates = np.flatnonzero(weights > 0)
+        cw = weights[candidates]
+        order = rng.choice(candidates, size=len(candidates), replace=False,
+                           p=cw / cw.sum())
+        for flat in order:
+            if placed_couple >= n_couple:
+                break
+            i, j = divmod(int(flat), size)
+            if taken[i, j]:
+                continue
+            nbrs = [(i + di, j + dj) for di, dj in ((0, 1), (1, 0), (0, -1), (-1, 0))
+                    if 0 <= i + di < size and 0 <= j + dj < size
+                    and not taken[i + di, j + dj]]
+            if not nbrs:
+                continue
+            ni, nj = nbrs[int(rng.integers(0, len(nbrs)))]
+            fault_map[i, j] = fault_map[ni, nj] = idx["Coupling"]
+            taken[i, j] = taken[ni, nj] = True
+            placed_couple += 2
+
+    n_single += n_couple - placed_couple
+    free = np.flatnonzero(~taken.ravel())
+    n_single = min(n_single, len(free))
+    if n_single > 0:
+        w = weights[free]
+        w = w / w.sum() if w.sum() > 0 else np.full(len(free), 1.0 / len(free))
+        pick = rng.choice(free, size=n_single, replace=False, p=w)
+        fault_map.ravel()[pick] = _sample_cell_types(rng, n_single)
+        taken.ravel()[pick] = True
+
+    faulty = fault_map != idx["none"]
+    n_faulty = int(faulty.sum())
+    share = (lambda *names: sum((fault_map == idx[n]).sum() for n in names) / n_faulty
+             if n_faulty else 0.0)
+    cond = np.array([
+        n_faulty / n_cells,
+        _morans_i(faulty),
+        share("SA1"),
+        share("Coupling"),
+        n_line / n_faulty if n_faulty else 0.0,
+        share("SW_slow", "SW_fast"),
+        share("Deep0", "Deep3"),
+    ], dtype=np.float32)
+    return fault_map, {"requested_defect_rate": rate, "conditioning": cond}
+
+
+def generate_rram_dataset(num_samples: int, size: int = config.RRAM_SIZE,
+                          seed: int = config.RANDOM_SEED):
+    """`num_samples` typed maps as (tokens (N, size*size) int8, cond (N, 7))."""
+    rng = np.random.default_rng(seed)
+    maps, conds, requested = [], [], []
+    for _ in range(num_samples):
+        m, meta = generate_rram_map(size, rng)
+        maps.append(m.ravel().astype(np.int8))
+        conds.append(meta["conditioning"])
+        requested.append(meta["requested_defect_rate"])
+    return (np.stack(maps), np.stack(conds).astype(np.float32),
+            np.array(requested, dtype=np.float32))
+
+
 def generate_dataset(
     num_samples: int,
     rows: int = config.CROSSBAR_ROWS,

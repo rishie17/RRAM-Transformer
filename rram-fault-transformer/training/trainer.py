@@ -54,7 +54,16 @@ class Trainer:
         trainer_config: TrainerConfig = TrainerConfig(),
         device: Optional[str] = None,
         loss_fn: Optional[nn.Module] = None,
+        optimizer: Optional[torch.optim.Optimizer] = None,
+        probe_fn: Optional[callable] = None,
+        on_epoch_start: Optional[callable] = None,
     ):
+        # probe_fn(model) -> (score, dict); LOWER is better. When given, it
+        # selects the best checkpoint instead of val loss, because a
+        # conditional generator can improve its held-out likelihood while
+        # getting worse at actually honouring the conditioning it is handed.
+        self.probe_fn = probe_fn
+        self.on_epoch_start = on_epoch_start
         self.model = model
         self.cfg = trainer_config
         self.device = torch.device(
@@ -76,7 +85,7 @@ class Trainer:
             )
         self.loss_fn = loss_fn.to(self.device)
 
-        self.optimizer = torch.optim.AdamW(
+        self.optimizer = optimizer or torch.optim.AdamW(
             self.model.parameters(),
             lr=self.cfg.learning_rate,
             weight_decay=self.cfg.weight_decay,
@@ -206,30 +215,43 @@ class Trainer:
         new = not os.path.exists(path)
         with open(path, "a") as f:
             if new:
-                f.write("epoch,train_loss,val_loss,val_acc,defect_rate_err\n")
+                f.write("epoch,train_loss,val_loss,val_acc,defect_rate_err,probe\n")
             f.write(
                 f"{epoch},{train_loss:.6f},{val['loss']:.6f},"
-                f"{val['accuracy']:.6f},{val['defect_rate_error']:.6f}\n"
+                f"{val['accuracy']:.6f},{val['defect_rate_error']:.6f},"
+                f"{val.get('probe', float('nan')):.6f}\n"
             )
 
     def fit(self) -> None:
         for epoch in range(self._epoch, self.cfg.num_epochs):
+            if self.on_epoch_start is not None:
+                self.on_epoch_start(self, epoch)
             train_loss = self.train_epoch()
             val_metrics = self.validate()
+
+            probe_note = ""
+            if self.probe_fn is not None:
+                score, detail = self.probe_fn(self.model)
+                val_metrics["probe"] = score
+                probe_note = " | probe " + " ".join(
+                    f"{k} {v:.4f}" for k, v in detail.items()
+                )
 
             print(
                 f"epoch {epoch:3d} | train_loss {train_loss:.4f} | "
                 f"val_loss {val_metrics['loss']:.4f} | "
                 f"val_acc {val_metrics['accuracy']:.4f} | "
                 f"defect_rate_err {val_metrics['defect_rate_error']:.4f}"
+                f"{probe_note}"
             )
             self.writer.add_scalar("val/loss", val_metrics["loss"], epoch)
             self.writer.add_scalar("val/accuracy", val_metrics["accuracy"], epoch)
             self._epoch = epoch
             self._log_epoch(epoch, train_loss, val_metrics)
 
-            if val_metrics["loss"] < self._best_val_loss:
-                self._best_val_loss = val_metrics["loss"]
+            selector = val_metrics.get("probe", val_metrics["loss"])
+            if selector < self._best_val_loss:
+                self._best_val_loss = selector
                 self._epochs_without_improvement = 0
                 self.save_checkpoint("best")
             else:
