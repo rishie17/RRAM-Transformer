@@ -107,15 +107,27 @@ def warm_start(model: nn.Module, ckpt_path: str) -> None:
     print(f"  seeded: {', '.join(seeded)}")
 
 
-def make_probe(device, size, n_rep=2):
-    """Lower is better: how far generated maps miss the conditioning asked for."""
+def make_probe(device, size, n_rep=1, every=3):
+    """Lower is better: how far generated maps miss the conditioning asked for.
+
+    Sampling has no KV cache, so each call is size**2 sequential forwards —
+    measured at 195s for a batch of 6, which dominated the epoch. One sample
+    per point every few epochs keeps the selector honest without paying that
+    every time.
+    """
     points = [(0.06, 0.05), (0.14, 0.20), (0.22, 0.35)]
     cond = torch.tensor(
         [[d, c, 0.23, 0.15, 0.0, 0.34, 0.19] for d, c in points for _ in range(n_rep)],
         dtype=torch.float32, device=device,
     )
+    state = {"calls": 0, "last": (float("inf"), {"d_err": float("nan"),
+                                                 "clust_err": float("nan"),
+                                                 "clust_hi": float("nan")})}
 
     def probe(model):
+        state["calls"] += 1
+        if (state["calls"] - 1) % every != 0:
+            return state["last"]
         was_training = model.training
         model.eval()
         g = model.generate(cond, size, size, greedy=False, temperature=1.0)
@@ -131,7 +143,8 @@ def make_probe(device, size, n_rep=2):
             model.train()
         detail = {"d_err": float(np.mean(d_err)), "clust_err": float(np.mean(m_err)),
                   "clust_hi": morans[-1]}
-        return detail["d_err"] + detail["clust_err"], detail
+        state["last"] = (detail["d_err"] + detail["clust_err"], detail)
+        return state["last"]
 
     return probe
 
@@ -149,6 +162,9 @@ def main() -> None:
     p.add_argument("--lr-head", type=float, default=3e-4)
     p.add_argument("--lr-body", type=float, default=3e-5)
     p.add_argument("--patience", type=int, default=6)
+    p.add_argument("--probe-every", type=int, default=3)
+    p.add_argument("--class-weighting", action="store_true",
+                   help="inverse-frequency weights; distorts the generated distribution")
     args = p.parse_args()
 
     with open(args.data, "rb") as f:
@@ -171,12 +187,21 @@ def main() -> None:
     else:
         warm_start(model, args.pretrained)
 
-    counts = torch.from_numpy(
-        np.bincount(train_ds.tokens.ravel().astype(np.int64),
-                    minlength=config.NUM_FAULT_TYPES)
-    )
-    weights = class_weights_from_counts(counts, dev, ignore_index=-100)
-    print(f"class weights: {np.round(weights.cpu().numpy(), 3).tolist()}")
+    # Unweighted on purpose. This model is sampled from, not argmaxed, so the
+    # objective should reproduce the data distribution rather than boost rare
+    # classes. Inverse-frequency weights here span 555:1 against `none` and
+    # made the model generate 44% faulty cells against the data's 14%, with
+    # SA2 over-produced 25x. Rare-class weighting is a classification tool.
+    weights = None
+    if args.class_weighting:
+        counts = torch.from_numpy(
+            np.bincount(train_ds.tokens.ravel().astype(np.int64),
+                        minlength=config.NUM_FAULT_TYPES)
+        )
+        weights = class_weights_from_counts(counts, dev, ignore_index=-100)
+        print(f"class weights: {np.round(weights.cpu().numpy(), 3).tolist()}")
+    else:
+        print("unweighted cross-entropy (generative objective matches the data)")
     loss_fn = WeightedCrossEntropyLoss(weights)
 
     body = [q for n, q in model.named_parameters()
@@ -213,7 +238,8 @@ def main() -> None:
         warmup_steps=200,
     )
     trainer = Trainer(model, train_ds, val_ds, cfg, loss_fn=loss_fn,
-                      optimizer=optimizer, probe_fn=make_probe(dev, size),
+                      optimizer=optimizer,
+                      probe_fn=make_probe(dev, size, every=args.probe_every),
                       on_epoch_start=on_epoch_start)
     print(f"device {trainer.device}; best checkpoint selected by probe, not loss")
     trainer.fit()
