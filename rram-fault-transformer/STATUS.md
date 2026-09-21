@@ -1,8 +1,40 @@
-# Status — 2026-09-20
+# Status — 2026-09-21
 
 Two-stage conditional transformer that generates RRAM crossbar fault maps.
-**Stage 1 (wafer pretraining) is complete and passed its gate. Stage 2 (RRAM
-fine-tune) has not started.**
+**Both stages are complete.** Stage 1 (wafer pretraining) passed its gate;
+stage 2 (RRAM fine-tune + from-scratch control) produced a **split result** —
+pretraining wins spatial structure and loses fault-type fidelity.
+
+## Stage 2 head-to-head (the paper's core evidence)
+
+Both arms: same 10k-map synthetic set, same trainer, same early stopping.
+
+| metric | pretrained | scratch | target |
+|---|---|---|---|
+| clustering slope | **0.491** | 0.152 | 1.0 |
+| clustering correlation | **0.909** | 0.813 | 1.0 |
+| coupling adjacency | **0.957** | 0.782 | 1.0 |
+| fault-type TV distance | 0.126 | **0.041** | 0.0 |
+| SA1:SA0 | 11.20 | **3.89** | 5.14 |
+| defect-rate error | 0.0092 | **0.0071** | 0 |
+
+Pretrained converged in 14 epochs, scratch in 26.
+
+Wafer pretraining delivers what it was designed for — spatial arrangement, 3.2x
+better clustering control, and coupling bridges that actually land adjacent. It
+costs fault-type fidelity, most likely because the wafer stage had one generic
+`faulty` class and warm-start seeds all nine subtypes from that single vector
+plus noise, so they start nearly indistinguishable.
+
+**Report both halves.** The spatial claim holds; a blanket "pretrained is
+better" claim does not.
+
+Checkpoints: `checkpoints/finetune_pretrained/best.pt`,
+`checkpoints/scratch/best.pt`. Figure:
+`figures/compare_pretrained_vs_scratch.png`.
+
+Obvious next experiment: a differentiated warm-start for the fault subtypes, to
+recover type fidelity without giving up the spatial win.
 
 ## Where things are
 
