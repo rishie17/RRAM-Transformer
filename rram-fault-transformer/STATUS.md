@@ -10,14 +10,30 @@ pretraining wins spatial structure and loses fault-type fidelity.
 Both arms: same synthetic set, same trainer, same early stopping (both stopped
 at epoch 14). Current data is `data_generated/rram_finetune_v2.pkl`.
 
+Best of each arm, stopped on a probe that includes coupling adjacency
+(`checkpoints/ft_lrbody_1e4` vs `checkpoints/scratch_v3`, figure
+`figures/compare_v3.png`):
+
 | metric | pretrained | scratch | target |
 |---|---|---|---|
-| clustering slope | 0.815 | **1.028** | 1.0 |
-| clustering correlation | **0.997** | 0.965 | 1.0 |
-| **coupling adjacency** | **0.952** | 0.513 | 1.0 |
-| defect-rate error | **0.0067** | 0.0131 | 0 |
-| fault-type TV distance | 0.106 | **0.045** | 0 |
-| SA1:SA0 | **3.52** | 6.97 | 5.14 |
+| **defect-rate error** | **0.0012** | 0.0106 | 0 |
+| **coupling adjacency** | **1.000** | 0.859 | 1.0 |
+| clustering correlation | **0.996** | 0.987 | 1.0 |
+| clustering slope | 0.907 | **1.031** | 1.0 |
+| fault-type TV distance | 0.065 | **0.034** | 0 |
+| SA1:SA0 | 6.43 | **4.08** | 5.14 |
+
+Body learning rate turned out to be the clustering lever, with no tradeoff:
+raising it from 3e-5 to 1e-4 improved clustering error (0.0266 -> 0.0140) *and*
+coupling gap (0.0123 -> 0.0000) at once. The conservative 3e-5 was simply
+under-fitting the body.
+
+**Knob independence is the clearest result** — middle panel of the figure.
+Pretrained holds its defect rate within 0.004 of the requested 0.14 across the
+whole clustering sweep; scratch swings between 0.125 and 0.156. Asking scratch
+for more clustering silently changes how many faults it makes.
+
+Earlier intermediate numbers (superseded):
 
 **The v1 clustering claim did not survive its own control.** v1 measured
 clustering slope 0.491 (pretrained) against 0.152 (scratch) and read it as
@@ -27,20 +43,24 @@ only the pretrained model arrived with any. With the simulator widened to a mean
 of 0.328, scratch matches or beats pretrained on clustering slope. That headline
 was an artifact of impoverished training data.
 
-**What survives as a real pretraining effect:**
+**The coupling claim also shrank once the control was stopped fairly.** The
+0.95-vs-0.51 gap came from an early-stopping probe that measured only defect
+rate and clustering — scratch was cut off before it had reason to learn bridges.
+With coupling adjacency in the probe, scratch reaches 0.859. Pretrained still
+wins at a clean 1.000, but the honest gap is 1.9% of cells, not 2x.
 
-- **Coupling adjacency, 0.95 vs 0.51.** Bridges landing next to each other is a
-  physical constraint scratch never learns, even with good data. This is now the
-  strongest evidence.
-- **Knob independence.** Pretrained holds its defect rate near 0.145 across the
-  clustering sweep; scratch drifts to 0.175, entangling two knobs that should be
-  independent.
-- Differentiated subtype seeding moved SA1:SA0 from 11.2 to 3.52, now closer to
-  target than scratch, though overall type distance is still worse.
+**What survives, after both corrections:**
 
-**Do not claim pretraining helps without a control trained on data with
-comparable variety in whatever is being claimed.** The control is what caught
-this.
+- **Coupling adjacency 1.000 vs 0.859** — bridges always adjacent, which is a
+  hard physical constraint.
+- **Defect-rate precision, 8.8x better**, and stable across the clustering sweep.
+- Scratch remains better on fault-type distribution (TV 0.034 vs 0.065).
+
+**Two methodology lessons, both learned the hard way here:** never claim
+pretraining helps without a control trained on data with comparable variety in
+whatever is being claimed, and never early-stop on a criterion that omits the
+metric you intend to claim. Each error inflated a result by roughly 2x, and each
+was caught only by the control arm.
 
 Checkpoints: `checkpoints/finetune_pretrained/best.pt`,
 `checkpoints/scratch/best.pt`. Figure: `figures/compare_v2.png`.

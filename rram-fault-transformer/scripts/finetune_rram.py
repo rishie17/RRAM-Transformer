@@ -42,6 +42,17 @@ class RRAMDataset(Dataset):
         }
 
 
+def coupling_adjacency(m: np.ndarray) -> float:
+    """Share of Coupling cells touching another Coupling cell; a bridge joins
+    two neighbours, so isolated ones are physically impossible."""
+    c = m == config.FAULT_TYPE_TO_IDX["Coupling"]
+    if c.sum() == 0:
+        return float("nan")
+    p = np.pad(c, 1)
+    nb = p[:-2, 1:-1] | p[2:, 1:-1] | p[1:-1, :-2] | p[1:-1, 2:]
+    return float((nb & c).sum() / c.sum())
+
+
 def morans_i(faulty: np.ndarray) -> float:
     f = faulty.astype(np.float64)
     dev = f - f.mean()
@@ -134,9 +145,9 @@ def make_probe(device, size, n_rep=1, every=3):
         [[d, c, 0.23, 0.15, 0.0, 0.34, 0.19] for d, c in points for _ in range(n_rep)],
         dtype=torch.float32, device=device,
     )
-    state = {"calls": 0, "last": (float("inf"), {"d_err": float("nan"),
-                                                 "clust_err": float("nan"),
-                                                 "clust_hi": float("nan")})}
+    blank = {"d_err": float("nan"), "clust_err": float("nan"),
+             "coup_gap": float("nan"), "clust_hi": float("nan")}
+    state = {"calls": 0, "last": (float("inf"), blank)}
 
     def probe(model):
         state["calls"] += 1
@@ -146,18 +157,23 @@ def make_probe(device, size, n_rep=1, every=3):
         model.eval()
         g = model.generate(cond, size, size, greedy=False, temperature=1.0)
         g = g.cpu().numpy().reshape(len(points), n_rep, size, size)
-        d_err, m_err, morans = [], [], []
+        d_err, m_err, morans, coup = [], [], [], []
         for (d_ask, c_ask), maps in zip(points, g):
             faulty = maps != NONE_IDX
             d_err.append(abs(faulty.mean() - d_ask))
             mi = float(np.mean([morans_i(f) for f in faulty]))
             morans.append(mi)
             m_err.append(abs(mi - c_ask))
+            coup.append(np.nanmean([coupling_adjacency(x) for x in maps]))
         if was_training:
             model.train()
+        # Coupling adjacency belongs in the selector, not just the report: an
+        # earlier run stopped both arms on a criterion blind to it, then claimed
+        # a difference in it. Target is 1.0, so the gap below 1 is the penalty.
+        coup_gap = float(1.0 - np.nanmean(coup)) if not np.all(np.isnan(coup)) else 1.0
         detail = {"d_err": float(np.mean(d_err)), "clust_err": float(np.mean(m_err)),
-                  "clust_hi": morans[-1]}
-        state["last"] = (detail["d_err"] + detail["clust_err"], detail)
+                  "coup_gap": coup_gap, "clust_hi": morans[-1]}
+        state["last"] = (detail["d_err"] + detail["clust_err"] + coup_gap, detail)
         return state["last"]
 
     return probe
