@@ -1,0 +1,2 @@
+Pre-benchmark snapshot, 2026-09-21.
+finetune_best.pt = checkpoints/ft_lrbody_1e4 (body LR 1e-4), scratch_best.pt = checkpoints/scratch_v3.
