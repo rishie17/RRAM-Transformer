@@ -53,7 +53,7 @@ def morans_i(faulty: np.ndarray) -> float:
     return float((f.size / (r * (c - 1) + (r - 1) * c)) * (num / den))
 
 
-def warm_start(model: nn.Module, ckpt_path: str) -> None:
+def warm_start(model: nn.Module, ckpt_path: str, spread: float = 1.0) -> None:
     """Carry the wafer model into the RRAM vocabulary and conditioning.
 
     Blocks, FiLM body and positional embeddings transfer unchanged. The pieces
@@ -73,14 +73,28 @@ def warm_start(model: nn.Module, ckpt_path: str) -> None:
             copied.append(k)
 
     def seed_rows(dst_key: str, src: torch.Tensor) -> None:
+        """Seed each fault subtype from the wafer model's generic `faulty` row.
+
+        The offsets are mutually orthogonal and scaled to the source tensor's
+        own spread. Seeding all nine subtypes from the same vector plus tiny
+        noise leaves them nearly identical, and they stayed that way: the v1
+        fine-tune put SA1:SA0 at 11.2 against a 5.14 target and sat 3x further
+        from the real type distribution than the scratch control.
+        """
         dst = new[dst_key].clone()
         dst[NONE_IDX] = src[W_HEALTHY]
-        for i in range(dst.shape[0]):
-            if i != NONE_IDX:
-                dst[i] = src[W_FAULTY] + 0.02 * torch.randn_like(src[W_FAULTY])
+        rows = [i for i in range(dst.shape[0]) if i != NONE_IDX]
+        d = dst.shape[1]
+        q, _ = torch.linalg.qr(torch.randn(d, len(rows)))
+        # A unit vector spreads its norm over d elements, so rescale by sqrt(d)
+        # to make the per-element perturbation comparable to src's own std.
+        offsets = q.T[: len(rows)] * (spread * src.std() * d ** 0.5)
+        for n, i in enumerate(rows):
+            dst[i] = src[W_FAULTY] + offsets[n]
         new[dst_key] = dst
         seeded.append(dst_key)
 
+    torch.manual_seed(0)  # reproducible subtype offsets
     seed_rows("token_embed.token_embed.weight", old["token_embed.token_embed.weight"])
     seed_rows("head.proj.weight", old["head.proj.weight"])
     hb = new["head.proj.bias"].clone()
@@ -163,6 +177,9 @@ def main() -> None:
     p.add_argument("--lr-body", type=float, default=3e-5)
     p.add_argument("--patience", type=int, default=6)
     p.add_argument("--probe-every", type=int, default=3)
+    p.add_argument("--seed-spread", type=float, default=1.0,
+                   help="how far apart fault subtypes start, in units of the "
+                        "source embedding's std; 0 reproduces the v1 behaviour")
     p.add_argument("--class-weighting", action="store_true",
                    help="inverse-frequency weights; distorts the generated distribution")
     args = p.parse_args()
@@ -185,7 +202,7 @@ def main() -> None:
     if args.scratch:
         print("SCRATCH: random init, no wafer weights (this is the control arm)")
     else:
-        warm_start(model, args.pretrained)
+        warm_start(model, args.pretrained, spread=args.seed_spread)
 
     # Unweighted on purpose. This model is sampled from, not argmaxed, so the
     # objective should reproduce the data distribution rather than boost rare

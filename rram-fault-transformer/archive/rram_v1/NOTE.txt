@@ -1,0 +1,12 @@
+RRAM fine-tune v1, before differentiated subtype seeding and widened sim clustering.
+
+Head-to-head (pretrained vs scratch):
+  clustering slope      0.491 / 0.152
+  clustering corr       0.909 / 0.813
+  coupling adjacency    0.957 / 0.782
+  fault-type TV dist    0.126 / 0.041
+  SA1:SA0               11.20 / 3.89 (target 5.14)
+  defect-rate error    0.0092 / 0.0071
+Pretrained converged in 14 epochs, scratch in 26.
+Sim maps averaged Moran I 0.097, so clustering asks of 0.3-0.4 were extrapolation.
+Archived 2026-09-21.

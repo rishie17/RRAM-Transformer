@@ -119,6 +119,16 @@ RRAM_COUPLING_FRAC_RANGE = (0.0, 0.35)  # share of the fault budget spent on bri
 RRAM_LINE_PROB = 0.35                   # chance a map carries whole-line defects
 RRAM_MAX_LINES = 2
 
+# Clustering spread. With the fixed CLUSTER_MIX_WEIGHT/CLUSTER_SIGMA_RANGE used
+# for the 16x16 stage, generated maps averaged Moran's I 0.097 — so asking the
+# model for 0.3-0.4 was extrapolation beyond anything it had seen, and the
+# clustering slope was being scored on it. These are sampled per map to span
+# near-random through strongly clustered.
+RRAM_CLUSTER_MIX_RANGE = (0.15, 0.98)   # uniform background vs hotspot weighting
+RRAM_CLUSTER_SIGMA_RANGE = (1.0, 7.0)   # tight sigma = compact, high-I clusters
+RRAM_NUM_CLUSTERS_RANGE = (1, 5)
+RRAM_CLUSTER_FRAC_RANGE = (0.0, 1.0)  # share of faults placed contiguously
+
 # --------------------------------------------------------------------------
 # Model
 # --------------------------------------------------------------------------

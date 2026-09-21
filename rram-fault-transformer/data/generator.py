@@ -249,7 +249,14 @@ def generate_rram_map(size: int, rng: np.random.Generator) -> tuple[np.ndarray, 
                 fault_map[:, c], taken[:, c] = code, True
             n_line = int(taken.sum())
 
-    weights = _spatial_defect_probability_map(size, size, rng).ravel()
+    # Sampled per map rather than fixed, so the set spans near-random through
+    # strongly clustered instead of piling up around Moran's I 0.1.
+    weights = _spatial_defect_probability_map(
+        size, size, rng,
+        num_clusters_range=config.RRAM_NUM_CLUSTERS_RANGE,
+        sigma_range=(rng.uniform(*config.RRAM_CLUSTER_SIGMA_RANGE),) * 2,
+        cluster_mix_weight=rng.uniform(*config.RRAM_CLUSTER_MIX_RANGE),
+    ).ravel()
     weights[taken.ravel()] = 0.0
     remaining = max(budget - int(taken.sum()), 0)
 
@@ -288,10 +295,20 @@ def generate_rram_map(size: int, rng: np.random.Generator) -> tuple[np.ndarray, 
     free = np.flatnonzero(~taken.ravel())
     n_single = min(n_single, len(free))
     if n_single > 0:
-        w = weights[free]
-        w = w / w.sum() if w.sum() > 0 else np.full(len(free), 1.0 / len(free))
-        pick = rng.choice(free, size=n_single, replace=False, p=w)
-        fault_map.ravel()[pick] = _sample_cell_types(rng, n_single)
+        # Weighted sampling alone cannot make a map strongly clustered: once
+        # the budget exceeds the hotspot's area the picks necessarily spread,
+        # which is why widening sigma/mix left Moran's I stuck near 0.1.
+        # Taking the top-weighted cells instead fills a contiguous region, so
+        # this fraction is a direct clustering knob.
+        cluster_frac = rng.uniform(*config.RRAM_CLUSTER_FRAC_RANGE)
+        n_clustered = int(round(cluster_frac * n_single))
+        order = free[np.argsort(-weights[free], kind="stable")]
+        clustered, pool = order[:n_clustered], order[n_clustered:]
+        n_rand = min(n_single - n_clustered, len(pool))
+        scattered = rng.choice(pool, size=n_rand, replace=False) if n_rand > 0 \
+            else np.empty(0, dtype=int)
+        pick = np.concatenate([clustered, scattered]).astype(int)
+        fault_map.ravel()[pick] = _sample_cell_types(rng, len(pick))
         taken.ravel()[pick] = True
 
     faulty = fault_map != idx["none"]
