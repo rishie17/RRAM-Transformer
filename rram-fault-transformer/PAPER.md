@@ -198,8 +198,51 @@ on higher-order statistics that neither had been fitted to.
 
 One qualitative failure is worth stating plainly: real wafers in this sample are
 centre-heavy (−0.126), and the model produces edge-heavy maps (+0.058) — the
-wrong sign. The model has no explicit notion of radius, and adding a radial term
-to the conditioning is the obvious remedy. Figure: `figures/reality_check.png`.
+wrong sign. Figure: `figures/reality_check.png`.
+
+### 4.4 Wafer patterns are not reproduced
+
+Breaking the radial profile down by MixedWM38's eight pure pattern classes shows
+the cause. Defect rate in five rings, centre to rim, averaged over 8 held-out
+maps per class:
+
+| pattern | source | 1 | 2 | 3 | 4 | 5 | rim − centre |
+|---|---|---|---|---|---|---|---|
+| Center | real | 0.801 | 0.439 | 0.210 | 0.191 | 0.191 | **−0.610** |
+| | model | 0.207 | 0.174 | 0.214 | 0.265 | 0.277 | +0.070 |
+| Donut | real | 0.406 | 0.571 | 0.386 | 0.229 | 0.206 | **−0.200** |
+| | model | 0.258 | 0.262 | 0.308 | 0.307 | 0.327 | +0.069 |
+| Edge-Ring | real | 0.207 | 0.173 | 0.193 | 0.204 | 0.490 | **+0.283** |
+| | model | 0.215 | 0.254 | 0.263 | 0.274 | 0.311 | +0.096 |
+| Near-Full | real | 0.941 | 0.924 | 0.905 | 0.911 | 0.792 | −0.150 |
+| | model | 0.883 | 0.869 | 0.892 | 0.893 | 0.914 | +0.032 |
+
+The model produces an almost flat radial profile in every class, with a mild
+uniform edge bias of +0.03 to +0.10. It misses the Center blob entirely (0.207
+against 0.801 in the innermost ring), flattens the Donut's ring, and recovers
+only a third of Edge-Ring's rim concentration. Figure:
+`figures/pattern_check.png`.
+
+The cause is the conditioning. The model receives defect rate and Moran's I, and
+neither encodes *where*: a Center blob and an Edge-Ring can share a defect rate
+and a clustering coefficient while looking nothing alike. Given only those two
+numbers the model reproduces the conditional mean over all patterns, which is
+roughly flat.
+
+**This refines the main claim.** What pretraining transfers is *local* spatial
+structure — whether neighbouring cells fail together, whether bridges land
+adjacent — not *global* layout. That distinction is visible throughout the
+results: every effect attributable to pretraining in Section 4.2 (coupling
+adjacency, clustering correlation, knob independence) is a local statistic.
+
+It also bounds the damage. A 16x16 crossbar has no rim, centre or donut, so the
+global layout the model fails to reproduce has no analogue in the target domain,
+while the local structure it does capture is exactly what matters there. The
+limitation is real for wafer-map realism and largely moot for crossbar
+generation.
+
+The remedy is to condition on a radial descriptor — a few ring-wise defect rates,
+or the pattern label — which is a preprocessing change and one retrain.
 
 **What this experiment does establish**, indirectly, is the controllability
 argument. Making the simulator competitive required fitting it to each real map
@@ -229,8 +272,10 @@ data distribution rather than correct it.
    calibrated to published stuck-at ratios but not validated against measured
    silicon. The wafer maps are the only real-fab data in the pipeline. This is
    the most significant limitation.
-2. **No realism advantage was demonstrated** (Section 4.3), and the radial
-   profile is qualitatively wrong.
+2. **No realism advantage was demonstrated** (Section 4.3), and wafer pattern
+   classes are not reproduced at all (Section 4.4): the model emits a near-flat
+   radial profile whatever the pattern, because its conditioning encodes how
+   clustered a map is but not where the clusters sit.
 3. **Two of our own earlier claims did not survive their controls.** A clustering
    advantage of 0.491 vs 0.152 turned out to depend on the simulator producing
    almost no clustered maps (mean Moran's I 0.097); widening it to 0.328 erased
