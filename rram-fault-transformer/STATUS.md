@@ -7,34 +7,44 @@ pretraining wins spatial structure and loses fault-type fidelity.
 
 ## Stage 2 head-to-head (the paper's core evidence)
 
-Both arms: same 10k-map synthetic set, same trainer, same early stopping.
+Both arms: same synthetic set, same trainer, same early stopping (both stopped
+at epoch 14). Current data is `data_generated/rram_finetune_v2.pkl`.
 
 | metric | pretrained | scratch | target |
 |---|---|---|---|
-| clustering slope | **0.491** | 0.152 | 1.0 |
-| clustering correlation | **0.909** | 0.813 | 1.0 |
-| coupling adjacency | **0.957** | 0.782 | 1.0 |
-| fault-type TV distance | 0.126 | **0.041** | 0.0 |
-| SA1:SA0 | 11.20 | **3.89** | 5.14 |
-| defect-rate error | 0.0092 | **0.0071** | 0 |
+| clustering slope | 0.815 | **1.028** | 1.0 |
+| clustering correlation | **0.997** | 0.965 | 1.0 |
+| **coupling adjacency** | **0.952** | 0.513 | 1.0 |
+| defect-rate error | **0.0067** | 0.0131 | 0 |
+| fault-type TV distance | 0.106 | **0.045** | 0 |
+| SA1:SA0 | **3.52** | 6.97 | 5.14 |
 
-Pretrained converged in 14 epochs, scratch in 26.
+**The v1 clustering claim did not survive its own control.** v1 measured
+clustering slope 0.491 (pretrained) against 0.152 (scratch) and read it as
+pretraining transferring spatial structure. But the v1 simulator averaged
+Moran's I 0.097, so the target domain had almost no clustering to learn from and
+only the pretrained model arrived with any. With the simulator widened to a mean
+of 0.328, scratch matches or beats pretrained on clustering slope. That headline
+was an artifact of impoverished training data.
 
-Wafer pretraining delivers what it was designed for — spatial arrangement, 3.2x
-better clustering control, and coupling bridges that actually land adjacent. It
-costs fault-type fidelity, most likely because the wafer stage had one generic
-`faulty` class and warm-start seeds all nine subtypes from that single vector
-plus noise, so they start nearly indistinguishable.
+**What survives as a real pretraining effect:**
 
-**Report both halves.** The spatial claim holds; a blanket "pretrained is
-better" claim does not.
+- **Coupling adjacency, 0.95 vs 0.51.** Bridges landing next to each other is a
+  physical constraint scratch never learns, even with good data. This is now the
+  strongest evidence.
+- **Knob independence.** Pretrained holds its defect rate near 0.145 across the
+  clustering sweep; scratch drifts to 0.175, entangling two knobs that should be
+  independent.
+- Differentiated subtype seeding moved SA1:SA0 from 11.2 to 3.52, now closer to
+  target than scratch, though overall type distance is still worse.
+
+**Do not claim pretraining helps without a control trained on data with
+comparable variety in whatever is being claimed.** The control is what caught
+this.
 
 Checkpoints: `checkpoints/finetune_pretrained/best.pt`,
-`checkpoints/scratch/best.pt`. Figure:
-`figures/compare_pretrained_vs_scratch.png`.
-
-Obvious next experiment: a differentiated warm-start for the fault subtypes, to
-recover type fidelity without giving up the spatial win.
+`checkpoints/scratch/best.pt`. Figure: `figures/compare_v2.png`.
+v1 arms preserved under `archive/rram_v1/` and `checkpoints/*_v1/`.
 
 ## Where things are
 
