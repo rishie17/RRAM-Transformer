@@ -1,6 +1,80 @@
 /home/rishie/projects/memrooster/rram-fault-transformer/model/transformer.py:85: UserWarning: enable_nested_tensor is True, but self.use_nested_tensor is False because encoder_layer.norm_first was True
   self.blocks = nn.TransformerEncoder(encoder_layer, num_layers=n_layers)
 === generator bank ===
-[W921 21:46:28.590175246 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 155189248 bytes (free: 0, total: 4294443008).
-[W921 21:47:11.273732280 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 216006656 bytes (free: 0, total: 4294443008).
-[W921 21:48:21.091645661 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 262144000 bytes (free: 0, total: 4294443008).
+[W921 22:18:35.152545955 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 155189248 bytes (free: 0, total: 4294443008).
+[W921 22:19:52.788511230 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 216006656 bytes (free: 0, total: 4294443008).
+[W921 22:21:01.384803960 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 264241152 bytes (free: 0, total: 4294443008).
+    8/40
+    16/40
+    24/40
+    32/40
+    40/40
+  gen_dr0.05_cl0.0: dr 0.0526 I 0.0286
+    8/40
+    16/40
+    24/40
+    32/40
+    40/40
+  gen_dr0.05_cl0.1: dr 0.0522 I 0.0995
+    8/40
+    16/40
+    24/40
+    32/40
+    40/40
+  gen_dr0.05_cl0.2: dr 0.0519 I 0.1882
+    8/40
+    16/40
+    24/40
+    32/40
+    40/40
+  gen_dr0.05_cl0.3: dr 0.0517 I 0.2687
+    8/40
+    16/40
+    24/40
+    32/40
+    40/40
+  gen_dr0.05_cl0.4: dr 0.0515 I 0.3663
+    8/40
+    16/40
+    24/40
+    32/40
+    40/40
+  gen_dr0.1_cl0.0: dr 0.1011 I 0.0213
+    8/40
+    16/40
+    24/40
+    32/40
+    40/40
+  gen_dr0.1_cl0.1: dr 0.1010 I 0.0976
+    8/40
+    16/40
+    24/40
+    32/40
+    40/40
+  gen_dr0.1_cl0.2: dr 0.1010 I 0.1875
+    8/40
+    16/40
+    24/40
+    32/40
+    40/40
+  gen_dr0.1_cl0.3: dr 0.1007 I 0.2845
+    8/40
+    16/40
+    24/40
+    32/40
+    40/40
+  gen_dr0.1_cl0.4: dr 0.1009 I 0.3705
+=== iid + simulator banks ===
+  iid_dr0.05: dr 0.0498 I -0.0012
+  sim_dr0.05: dr 0.0498 I 0.2943
+  iid_dr0.1: dr 0.0996 I 0.0058
+  sim_dr0.1: dr 0.0996 I 0.3840
+
+=== Step 2 acceptance ===
+  dr=0.05: max |produced-target| 0.0026 (<=0.01? PASS); Moran's I monotonic? PASS
+    produced dr [0.0526, 0.0522, 0.0519, 0.0517, 0.0515]
+    produced I  [0.0286, 0.0995, 0.1882, 0.2687, 0.3663]
+  dr=0.1: max |produced-target| 0.0011 (<=0.01? PASS); Moran's I monotonic? PASS
+    produced dr [0.1011, 0.101, 0.101, 0.1007, 0.1009]
+    produced I  [0.0213, 0.0976, 0.1875, 0.2845, 0.3705]
+  OVERALL: PASS

@@ -67,11 +67,16 @@ def sample(model, cond: np.ndarray, size: int, device: torch.device,
                 g = model.generate(c, size, size, greedy=False, temperature=temperature)
                 out.append(g.cpu().numpy().reshape(b, size, size).astype(np.int8))
                 break
-            except torch.cuda.OutOfMemoryError:
+            # WSL2 surfaces generation memory exhaustion as AcceleratorError
+            # ("device not ready") rather than a clean OutOfMemoryError, so
+            # catching only the latter lets the run die instead of backing off.
+            except (torch.cuda.OutOfMemoryError, RuntimeError) as e:
+                if b == 1:
+                    raise
                 torch.cuda.empty_cache()
                 b = max(b // 2, 1)
                 if verbose:
-                    print(f"    OOM, batch -> {b}", flush=True)
+                    print(f"    {type(e).__name__}, batch -> {b}", flush=True)
         i += b
         if verbose:
             print(f"    {i}/{len(cond)}", flush=True)
