@@ -72,14 +72,39 @@ class MLP(nn.Module):
 
 
 class Yadav(nn.Module):
-    """Single 784x10 layer, non-negative weights, binary LRS/HRS states."""
+    """Single 784x10 layer, non-negative weights, binary LRS/HRS states.
+
+    After training, `deploy()` freezes the binary conductance array into a
+    buffer and `forward` uses that buffer verbatim. The harness injects faults
+    into the deployed array, which is the physical thing faults happen to.
+
+    Re-deriving the binary matrix inside forward is what broke the Night 1 gate:
+    the harness clipped weights non-negative before injecting, which left 68.5%
+    of each row exactly zero, put the per-row 40% quantile at 0.0, and made
+    `w >= thr` true everywhere. Every class then scored the same pixel sum and
+    the net predicted class 0 for every input — 9.80%, MNIST's class-0 share.
+    """
 
     def __init__(self):
         super().__init__()
         self.fc = nn.Linear(784, 10, bias=False)
+        self.register_buffer("deployed", torch.zeros(10, 784))
+        self.use_deployed = False
+
+    def deploy(self):
+        with torch.no_grad():
+            # Store the hard threshold, not binary()'s straight-through value:
+            # w + (b - w) cancels only to float precision, which left ~6.7% of
+            # the deployed array at neither exactly 0 nor exactly 1.
+            w = self.fc.weight
+            thr = torch.quantile(w, 0.40, dim=1, keepdim=True)
+            self.deployed.copy_((w >= thr).float())
+        self.use_deployed = True
+        return self
 
     def forward(self, x):
-        return x @ self.binary().T
+        w = self.deployed if self.use_deployed else self.binary()
+        return x @ w.T
 
     def binary(self):
         # Straight-through estimator: the hard threshold has no gradient, so the
