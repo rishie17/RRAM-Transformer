@@ -55,7 +55,7 @@ def load_generator(ckpt_path: str, device: torch.device, n_cond: int | None = No
 
 @torch.no_grad()
 def sample(model, cond: np.ndarray, size: int, device: torch.device,
-           batch: int = 128, temperature: float = 1.0, verbose: bool = False):
+           batch: int = 1, temperature: float = 1.0, verbose: bool = False):
     """Generate one map per row of `cond`, in chunks, halving batch on OOM."""
     out = []
     i = 0

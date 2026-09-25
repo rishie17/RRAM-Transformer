@@ -21,7 +21,7 @@ from benchmark.sampling import NONE_IDX, bank_stats, load_generator, morans_i, s
 from data.generator import generate_rram_map
 
 DEFECT_RATES = (0.05, 0.10)
-CLUSTERINGS = (0.0, 0.1, 0.2, 0.3, 0.4)
+CLUSTERINGS = (0.0, 0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40)
 OUT = "benchmark/banks"
 
 
@@ -63,7 +63,7 @@ def main() -> None:
     p.add_argument("--per-condition", type=int, default=500)
     p.add_argument("--checkpoint", default="checkpoints/ft_lrbody_1e4/best.pt")
     p.add_argument("--size", type=int, default=config.RRAM_SIZE)
-    p.add_argument("--batch", type=int, default=128)
+    p.add_argument("--batch", type=int, default=1)
     p.add_argument("--seed", type=int, default=0)
     args = p.parse_args()
 

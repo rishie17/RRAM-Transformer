@@ -54,3 +54,35 @@ fault-aware training remain.
 which cancels only to float precision and left ~6.7% of the deployed array at
 neither exactly 0 nor exactly 1 (53.2% at 1, 40.1% at 0). Now fixed to store the
 hard threshold. The gate numbers above predate this fix.
+
+### Step 1 — throughput (finally measured properly)
+
+One `generate()` call per batch size, 1024 sequential steps each:
+
+| batch | wall s | maps/s | peak GB |
+|---|---|---|---|
+| **1** | 11.8 | **0.084** | 0.20 |
+| 8 | 247.2 | 0.032 | 1.25 |
+| 32 | 1828.8 | 0.017 | 4.85 |
+| 64 | — | AcceleratorError | — |
+
+**Batching makes throughput worse on this GPU.** Batch 32 peaks at 4.85 GB on a
+4.29 GB card and thrashes host memory; batch 8 is already 2.6x slower per map
+than batch 1. Batch 1 is optimal at 0.084 maps/s.
+
+Two earlier claims were wrong and are corrected here. The Night 1 banks were
+built at batch 8 — the slowest setting tried — and the "~100 hours for Step 5"
+figure extrapolated from that. The follow-up guess that a larger batch would fix
+it was also wrong, in the opposite direction.
+
+**Corrected projection: 7,200 maps at batch 1 is ~24 hours.** Step 5 is feasible
+without a KV cache, so the cache is a speedup, not a blocker. It would still
+help a great deal — the uncached path recomputes full attention every step, so
+cost grows with position — but it is no longer on the critical path.
+
+KV cache status: **not attempted** on either night. Night 1 deprioritised it
+behind the banks; Night 2 spent its budget on Steps 0-4.
+
+### Step 5 — launched
+9 clustering levels {0.00 … 0.40} x 2 defect rates x 400 maps, batch 1.
+Night 1's 40-map banks preserved at `benchmark/banks_night1_40/`.
