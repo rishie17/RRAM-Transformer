@@ -1,0 +1,142 @@
+{
+  "acceptance.night1_defect_rate_dr0.10": {
+    "clustering": [
+      0.0,
+      0.1,
+      0.2,
+      0.3,
+      0.4
+    ],
+    "commit": "04087e43ec",
+    "value": [
+      0.1011,
+      0.101,
+      0.101,
+      0.1007,
+      0.1009
+    ],
+    "written": "2026-09-25 13:02"
+  },
+  "acceptance.night1_morans_dr0.10": {
+    "commit": "04087e43ec",
+    "value": [
+      0.0213,
+      0.0976,
+      0.1875,
+      0.2845,
+      0.3705
+    ],
+    "written": "2026-09-25 13:02"
+  },
+  "gate.floor_ours": {
+    "commit": "04087e43ec",
+    "rates": [
+      0.05,
+      0.1,
+      0.15,
+      0.2
+    ],
+    "std": [
+      0.34,
+      1.25,
+      2.22,
+      3.5
+    ],
+    "value": [
+      85.14,
+      83.5,
+      80.62,
+      77.06
+    ],
+    "written": "2026-09-25 13:02"
+  },
+  "gate.floor_yadav": {
+    "commit": "04087e43ec",
+    "source": "Yadav 2023 Table 4, Net1 C2",
+    "value": [
+      84.65,
+      69.59,
+      53.15,
+      42.84
+    ],
+    "written": "2026-09-25 13:02"
+  },
+  "gate.noop_fraction": {
+    "commit": "04087e43ec",
+    "predicted": 0.56,
+    "rates": [
+      0.05,
+      0.2
+    ],
+    "value": [
+      0.559,
+      0.57
+    ],
+    "written": "2026-09-25 13:02"
+  },
+  "harness.dose_response": {
+    "commit": "04087e43ec",
+    "rates": [
+      0.0,
+      0.02,
+      0.05,
+      0.1,
+      0.2
+    ],
+    "value": [
+      97.2,
+      89.24,
+      72.03,
+      54.41,
+      27.67
+    ],
+    "written": "2026-09-25 13:02"
+  },
+  "harness.identity_max_abs_diff": {
+    "commit": "04087e43ec",
+    "value": 2.98e-08,
+    "written": "2026-09-25 13:02"
+  },
+  "harness.tests_passed": {
+    "commit": "04087e43ec",
+    "n_checks": 11,
+    "value": true,
+    "written": "2026-09-25 13:02"
+  },
+  "throughput.best_maps_per_s": {
+    "at_batch": 1,
+    "commit": "04087e43ec",
+    "value": 0.084,
+    "written": "2026-09-25 13:02"
+  },
+  "throughput.oom_batch": {
+    "commit": "04087e43ec",
+    "value": 64,
+    "written": "2026-09-25 13:02"
+  },
+  "throughput.table": {
+    "commit": "04087e43ec",
+    "note": "one generate() call each, clean GPU, 32x32 maps, RTX 3050 4.29GB",
+    "value": {
+      "batch_1": {
+        "maps_per_s": 0.084,
+        "peak_gb": 0.2,
+        "wall_s": 11.8
+      },
+      "batch_32": {
+        "maps_per_s": 0.017,
+        "peak_gb": 4.85,
+        "wall_s": 1828.8
+      },
+      "batch_64": {
+        "status": "AcceleratorError (OOM point)"
+      },
+      "batch_8": {
+        "maps_per_s": 0.032,
+        "peak_gb": 1.25,
+        "wall_s": 247.2
+      }
+    },
+    "written": "2026-09-25 13:02"
+  }
+}
