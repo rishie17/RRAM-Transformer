@@ -1,0 +1,43 @@
+data_generated/rram_finetune_v2.pkl: train=9000 val=1000 at 32x32
+/home/rishie/projects/memrooster/rram-fault-transformer/model/transformer.py:85: UserWarning: enable_nested_tensor is True, but self.use_nested_tensor is False because encoder_layer.norm_first was True
+  self.blocks = nn.TransformerEncoder(encoder_layer, num_layers=n_layers)
+7,512,074 parameters
+warm start: 109 tensors copied, 5 reshaped/seeded
+  seeded: token_embed.token_embed.weight, head.proj.weight, head.proj.bias, param_embed.proj.0.weight, film.proj.0.weight
+unweighted cross-entropy (generative objective matches the data)
+discriminative LR: head/embeddings 0.0003, body 0.0001
+device cuda; best checkpoint selected by probe, not loss
+  body frozen for 2 epoch(s)
+/home/rishie/projects/memrooster/rram-fault-transformer/training/trainer.py:136: UserWarning: Detected call of `lr_scheduler.step()` before `optimizer.step()`. In PyTorch 1.1.0 and later, you should call them in the opposite order: `optimizer.step()` before `lr_scheduler.step()`.  Failure to do this will result in PyTorch skipping the first value of the learning rate schedule. See more details at https://pytorch.org/docs/stable/optim.html#how-to-adjust-learning-rate
+  self.scheduler.step()
+epoch   0 | train_loss 3.2513 | val_loss 0.6948 | val_acc 0.8614 | defect_rate_err 0.1221 | probe d_err 0.0687 clust_err 0.0891 coup_gap 0.8889 clust_hi 0.1872
+epoch   1 | train_loss 0.6642 | val_loss 0.6086 | val_acc 0.8641 | defect_rate_err 0.1269 | probe d_err 0.0687 clust_err 0.0891 coup_gap 0.8889 clust_hi 0.1872
+  body unfrozen at lr 0.0001
+epoch   2 | train_loss 0.5025 | val_loss 0.4654 | val_acc 0.8850 | defect_rate_err 0.0797 | probe d_err 0.0687 clust_err 0.0891 coup_gap 0.8889 clust_hi 0.1872
+epoch   3 | train_loss 0.4607 | val_loss 0.4530 | val_acc 0.8900 | defect_rate_err 0.0740 | probe d_err 0.0026 clust_err 0.0526 coup_gap 0.0370 clust_hi 0.3137
+epoch   4 | train_loss 0.4522 | val_loss 0.4491 | val_acc 0.8909 | defect_rate_err 0.0712 | probe d_err 0.0026 clust_err 0.0526 coup_gap 0.0370 clust_hi 0.3137
+epoch   5 | train_loss 0.4484 | val_loss 0.4477 | val_acc 0.8912 | defect_rate_err 0.0732 | probe d_err 0.0026 clust_err 0.0526 coup_gap 0.0370 clust_hi 0.3137
+epoch   6 | train_loss 0.4460 | val_loss 0.4465 | val_acc 0.8914 | defect_rate_err 0.0722 | probe d_err 0.0089 clust_err 0.0280 coup_gap 0.0351 clust_hi 0.3079
+epoch   7 | train_loss 0.4445 | val_loss 0.4451 | val_acc 0.8915 | defect_rate_err 0.0699 | probe d_err 0.0089 clust_err 0.0280 coup_gap 0.0351 clust_hi 0.3079
+epoch   8 | train_loss 0.4431 | val_loss 0.4447 | val_acc 0.8916 | defect_rate_err 0.0713 | probe d_err 0.0089 clust_err 0.0280 coup_gap 0.0351 clust_hi 0.3079
+epoch   9 | train_loss 0.4423 | val_loss 0.4449 | val_acc 0.8916 | defect_rate_err 0.0711 | probe d_err 0.0027 clust_err 0.0115 coup_gap 0.0000 clust_hi 0.3267
+epoch  10 | train_loss 0.4414 | val_loss 0.4436 | val_acc 0.8917 | defect_rate_err 0.0703 | probe d_err 0.0027 clust_err 0.0115 coup_gap 0.0000 clust_hi 0.3267
+epoch  11 | train_loss 0.4407 | val_loss 0.4430 | val_acc 0.8920 | defect_rate_err 0.0686 | probe d_err 0.0027 clust_err 0.0115 coup_gap 0.0000 clust_hi 0.3267
+epoch  12 | train_loss 0.4399 | val_loss 0.4430 | val_acc 0.8920 | defect_rate_err 0.0687 | probe d_err 0.0026 clust_err 0.0071 coup_gap 0.0395 clust_hi 0.3536
+epoch  13 | train_loss 0.4394 | val_loss 0.4426 | val_acc 0.8920 | defect_rate_err 0.0692 | probe d_err 0.0026 clust_err 0.0071 coup_gap 0.0395 clust_hi 0.3536
+epoch  14 | train_loss 0.4390 | val_loss 0.4428 | val_acc 0.8921 | defect_rate_err 0.0706 | probe d_err 0.0026 clust_err 0.0071 coup_gap 0.0395 clust_hi 0.3536
+epoch  15 | train_loss 0.4385 | val_loss 0.4422 | val_acc 0.8922 | defect_rate_err 0.0700 | probe d_err 0.0011 clust_err 0.0101 coup_gap 0.0000 clust_hi 0.3474
+epoch  16 | train_loss 0.4381 | val_loss 0.4428 | val_acc 0.8921 | defect_rate_err 0.0698 | probe d_err 0.0011 clust_err 0.0101 coup_gap 0.0000 clust_hi 0.3474
+epoch  17 | train_loss 0.4376 | val_loss 0.4424 | val_acc 0.8921 | defect_rate_err 0.0693 | probe d_err 0.0011 clust_err 0.0101 coup_gap 0.0000 clust_hi 0.3474
+epoch  18 | train_loss 0.4373 | val_loss 0.4433 | val_acc 0.8921 | defect_rate_err 0.0708 | probe d_err 0.0011 clust_err 0.0017 coup_gap 0.0000 clust_hi 0.3515
+epoch  19 | train_loss 0.4368 | val_loss 0.4434 | val_acc 0.8922 | defect_rate_err 0.0700 | probe d_err 0.0011 clust_err 0.0017 coup_gap 0.0000 clust_hi 0.3515
+epoch  20 | train_loss 0.4364 | val_loss 0.4433 | val_acc 0.8922 | defect_rate_err 0.0708 | probe d_err 0.0011 clust_err 0.0017 coup_gap 0.0000 clust_hi 0.3515
+epoch  21 | train_loss 0.4362 | val_loss 0.4433 | val_acc 0.8922 | defect_rate_err 0.0704 | probe d_err 0.0031 clust_err 0.0235 coup_gap 0.0000 clust_hi 0.3358
+epoch  22 | train_loss 0.4360 | val_loss 0.4422 | val_acc 0.8922 | defect_rate_err 0.0704 | probe d_err 0.0031 clust_err 0.0235 coup_gap 0.0000 clust_hi 0.3358
+epoch  23 | train_loss 0.4356 | val_loss 0.4441 | val_acc 0.8922 | defect_rate_err 0.0708 | probe d_err 0.0031 clust_err 0.0235 coup_gap 0.0000 clust_hi 0.3358
+epoch  24 | train_loss 0.4354 | val_loss 0.4428 | val_acc 0.8922 | defect_rate_err 0.0706 | probe d_err 0.0014 clust_err 0.0028 coup_gap 0.0000 clust_hi 0.3468
+epoch  25 | train_loss 0.4353 | val_loss 0.4435 | val_acc 0.8923 | defect_rate_err 0.0695 | probe d_err 0.0014 clust_err 0.0028 coup_gap 0.0000 clust_hi 0.3468
+epoch  26 | train_loss 0.4350 | val_loss 0.4428 | val_acc 0.8923 | defect_rate_err 0.0694 | probe d_err 0.0014 clust_err 0.0028 coup_gap 0.0000 clust_hi 0.3468
+epoch  27 | train_loss 0.4348 | val_loss 0.4450 | val_acc 0.8921 | defect_rate_err 0.0706 | probe d_err 0.0027 clust_err 0.0140 coup_gap 0.0000 clust_hi 0.3304
+epoch  28 | train_loss 0.4347 | val_loss 0.4437 | val_acc 0.8923 | defect_rate_err 0.0696 | probe d_err 0.0027 clust_err 0.0140 coup_gap 0.0000 clust_hi 0.3304
+early stopping at epoch 28 (no improvement for 10 epochs)

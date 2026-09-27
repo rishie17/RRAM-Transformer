@@ -1,0 +1,35 @@
+data_generated/rram_finetune_v2.pkl: train=9000 val=1000 at 32x32
+/home/rishie/projects/memrooster/rram-fault-transformer/model/transformer.py:85: UserWarning: enable_nested_tensor is True, but self.use_nested_tensor is False because encoder_layer.norm_first was True
+  self.blocks = nn.TransformerEncoder(encoder_layer, num_layers=n_layers)
+7,512,074 parameters
+SCRATCH: random init, no wafer weights (this is the control arm)
+unweighted cross-entropy (generative objective matches the data)
+discriminative LR: head/embeddings 0.0003, body 3e-05
+device cuda; best checkpoint selected by probe, not loss
+/home/rishie/projects/memrooster/rram-fault-transformer/training/trainer.py:136: UserWarning: Detected call of `lr_scheduler.step()` before `optimizer.step()`. In PyTorch 1.1.0 and later, you should call them in the opposite order: `optimizer.step()` before `lr_scheduler.step()`.  Failure to do this will result in PyTorch skipping the first value of the learning rate schedule. See more details at https://pytorch.org/docs/stable/optim.html#how-to-adjust-learning-rate
+  self.scheduler.step()
+epoch   0 | train_loss 0.8074 | val_loss 0.5568 | val_acc 0.8645 | defect_rate_err 0.1248 | probe d_err 0.0303 clust_err 0.1162 coup_gap 0.5500 clust_hi 0.1642
+Traceback (most recent call last):
+  File [35m"/home/rishie/projects/memrooster/rram-fault-transformer/scripts/finetune_rram.py"[0m, line [35m288[0m, in [35m<module>[0m
+    [31mmain[0m[1;31m()[0m
+    [31m~~~~[0m[1;31m^^[0m
+  File [35m"/home/rishie/projects/memrooster/rram-fault-transformer/scripts/finetune_rram.py"[0m, line [35m284[0m, in [35mmain[0m
+    [31mtrainer.fit[0m[1;31m()[0m
+    [31m~~~~~~~~~~~[0m[1;31m^^[0m
+  File [35m"/home/rishie/projects/memrooster/rram-fault-transformer/training/trainer.py"[0m, line [35m229[0m, in [35mfit[0m
+    train_loss = self.train_epoch()
+  File [35m"/home/rishie/projects/memrooster/rram-fault-transformer/training/trainer.py"[0m, line [35m134[0m, in [35mtrain_epoch[0m
+    [31mself.scaler.step[0m[1;31m(self.optimizer)[0m
+    [31m~~~~~~~~~~~~~~~~[0m[1;31m^^^^^^^^^^^^^^^^[0m
+  File [35m"/home/rishie/projects/memrooster/rram-fault-transformer/.venv/lib/python3.14/site-packages/torch/amp/grad_scaler.py"[0m, line [35m478[0m, in [35mstep[0m
+    retval = self._maybe_opt_step(optimizer, optimizer_state, *args, **kwargs)
+  File [35m"/home/rishie/projects/memrooster/rram-fault-transformer/.venv/lib/python3.14/site-packages/torch/amp/grad_scaler.py"[0m, line [35m371[0m, in [35m_maybe_opt_step[0m
+    if not [31msum[0m[1;31m(v.item() for v in optimizer_state["found_inf_per_device"].values())[0m:
+           [31m~~~[0m[1;31m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  File [35m"/home/rishie/projects/memrooster/rram-fault-transformer/.venv/lib/python3.14/site-packages/torch/amp/grad_scaler.py"[0m, line [35m371[0m, in [35m<genexpr>[0m
+    if not sum([31mv.item[0m[1;31m()[0m for v in optimizer_state["found_inf_per_device"].values()):
+               [31m~~~~~~[0m[1;31m^^[0m
+[1;35mtorch.AcceleratorError[0m: [35mCUDA error: unknown error
+Search for `cudaErrorUnknown' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more information.
+For more detailed error information, run with CUDA_LOG_FILE=stderr
+[0m

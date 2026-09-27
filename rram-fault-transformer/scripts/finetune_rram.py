@@ -64,7 +64,8 @@ def morans_i(faulty: np.ndarray) -> float:
     return float((f.size / (r * (c - 1) + (r - 1) * c)) * (num / den))
 
 
-def warm_start(model: nn.Module, ckpt_path: str, spread: float = 1.0) -> None:
+def warm_start(model: nn.Module, ckpt_path: str, spread: float = 1.0,
+               seed: int = 0) -> None:
     """Carry the wafer model into the RRAM vocabulary and conditioning.
 
     Blocks, FiLM body and positional embeddings transfer unchanged. The pieces
@@ -105,7 +106,7 @@ def warm_start(model: nn.Module, ckpt_path: str, spread: float = 1.0) -> None:
         new[dst_key] = dst
         seeded.append(dst_key)
 
-    torch.manual_seed(0)  # reproducible subtype offsets
+    torch.manual_seed(seed)  # reproducible subtype offsets, varied across seeds
     seed_rows("token_embed.token_embed.weight", old["token_embed.token_embed.weight"])
     seed_rows("head.proj.weight", old["head.proj.weight"])
     hb = new["head.proj.bias"].clone()
@@ -193,6 +194,8 @@ def main() -> None:
     p.add_argument("--lr-body", type=float, default=3e-5)
     p.add_argument("--patience", type=int, default=6)
     p.add_argument("--probe-every", type=int, default=3)
+    p.add_argument("--seed", type=int, default=0,
+                   help="seeds torch and the subtype warm-start offsets")
     p.add_argument("--seed-spread", type=float, default=1.0,
                    help="how far apart fault subtypes start, in units of the "
                         "source embedding's std; 0 reproduces the v1 behaviour")
@@ -208,6 +211,8 @@ def main() -> None:
     print(f"{args.data}: train={len(train_ds)} val={len(val_ds)} at {size}x{size}")
 
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    torch.manual_seed(args.seed)
+    np.random.seed(args.seed)
     model = FaultDistributionTransformer(
         num_fault_types=config.NUM_FAULT_TYPES,
         num_cond_params=config.RRAM_NUM_COND_PARAMS,
@@ -218,7 +223,8 @@ def main() -> None:
     if args.scratch:
         print("SCRATCH: random init, no wafer weights (this is the control arm)")
     else:
-        warm_start(model, args.pretrained, spread=args.seed_spread)
+        warm_start(model, args.pretrained, spread=args.seed_spread,
+                   seed=args.seed)
 
     # Unweighted on purpose. This model is sampled from, not argmaxed, so the
     # objective should reproduce the data distribution rather than boost rare

@@ -1,0 +1,42 @@
+
+# Phase B — validation gate cause
+
+2026-09-26 15:37 · commit 3790970128 · seed 0 · 5 repeats · device CPU
+
+## B3 — LRS fraction
+- Our Yadav network: **59.9%** of cells at LRS (he reports ~60%)
+- Clean accuracy: **85.21%** (he reports 90.65%)
+- MLP clean accuracy: **97.72%**
+
+## B1 — single array vs differential pair
+
+| rate | single-array floor | our diff-pair floor | Yadav Table 4 | single Δ | diff Δ |
+|---|---|---|---|---|---|
+| 5% | 83.70% | 69.43% | 84.65% | -0.95 | -15.22 |
+| 10% | 80.13% | 36.78% | 69.59% | +10.54 | -32.81 |
+| 15% | 80.17% | 29.64% | 53.15% | +27.02 | -23.51 |
+| 20% | 78.91% | 22.78% | 42.84% | +36.07 | -20.06 |
+
+## B2 — effective fault rate (fraction of injected faults that change a weight)
+
+| rate | single array | differential pair |
+|---|---|---|
+| 5% | 0.446 | 1.700 |
+| 10% | 0.446 | 1.684 |
+| 15% | 0.433 | 1.643 |
+| 20% | 0.439 | 1.597 |
+
+Drift across rates: single **0.014**, diff-pair **0.103**. Predicted constant is 0.56 for the single array.
+
+## Diagnosis
+
+- single-array gap vs Yadav: [-0.95, 10.54, 27.02, 36.07]
+- diff-pair gap vs Yadav:    [-15.22, -32.81, -23.51, -20.06]
+
+**If differential-pair compensation were the cause**, the single-array floors would track Yadav's within ±10 points while the diff-pair floors diverge. Single-array within ±10 at every rate: **NO**.
+
+So differential-pair compensation is **not** the whole story — the single-array config diverges too. The remaining candidate is the no-op effect being rate-dependent in a way a constant 0.56 hides: see the drift figures above.
+
+Degenerate-output guard (rule 2): **PASS** (single floors std 1.79 pts)
+
+Wrote `paper/figures/fig_nominal_vs_effective.png`
