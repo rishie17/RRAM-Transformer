@@ -19,6 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import config
 from model.transformer import FaultDistributionTransformer
+from paper.numbers import put
 
 ASK, GOT, INK, MUTED = "#3b7dd8", "#c8553d", "#22262b", "#6b7280"
 
@@ -119,6 +120,10 @@ def main() -> None:
             ax.spines[sp].set_visible(False)
     fig.tight_layout()
     os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
+    put("knob.clustering_asked", ca); put("knob.clustering_got", cg)
+    put("knob.clustering_slope", cs); put("knob.clustering_corr", cc)
+    put("knob.defect_asked", da); put("knob.defect_got", dg)
+    put("knob.defect_slope", dsl); put("knob.defect_corr", dc)
     fig.savefig(args.out, dpi=150, bbox_inches="tight")
     print(f"\nwrote {args.out}")
 

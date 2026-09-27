@@ -20,6 +20,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import config
 from model.transformer import FaultDistributionTransformer
+from paper.numbers import put
 from scripts.finetune_rram import morans_i
 
 NONE = config.FAULT_TYPE_TO_IDX["none"]
@@ -174,6 +175,11 @@ def main() -> None:
             ax.spines[s].set_visible(False)
     fig.tight_layout()
     os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
+    put("independence.clustering_asked", asks)
+    for nm in results:
+        put(f"independence.{nm}_defect_produced", results[nm]["defect"])
+        put(f"independence.{nm}_moran_produced", results[nm]["moran"])
+    put("independence.requested_defect_rate", 0.14)
     fig.savefig(args.out, dpi=150, bbox_inches="tight")
     print(f"\nwrote {args.out}")
 
