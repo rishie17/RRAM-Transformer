@@ -40,7 +40,7 @@ def mnist(device):
     """Read the raw IDX files directly — torchvision is not installed here and
     is not worth pinning against this torch build for four arrays."""
     import gzip
-    root = os.path.expanduser("~/.cache/mnist")
+    root = os.environ.get("RRAM_MNIST_DIR", os.path.expanduser("~/.cache/mnist"))
 
     def idx(name):
         with gzip.open(os.path.join(root, name), "rb") as f:

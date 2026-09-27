@@ -59,13 +59,18 @@ def simulator_bank(n, size, rate, rng):
 
 
 def main() -> None:
+    global DEFECT_RATES
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--per-condition", type=int, default=500)
     p.add_argument("--checkpoint", default="checkpoints/ft_lrbody_1e4/best.pt")
     p.add_argument("--size", type=int, default=config.RRAM_SIZE)
     p.add_argument("--batch", type=int, default=1)
     p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--defect-rates", type=float, nargs="+", default=list(DEFECT_RATES),
+                   help="override the defect rates to build")
     args = p.parse_args()
+
+    DEFECT_RATES = tuple(args.defect_rates)
 
     os.makedirs(OUT, exist_ok=True)
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -76,21 +81,35 @@ def main() -> None:
     base = [0.0, 0.0, 0.23, 0.15, 0.0, 0.34, 0.19]
 
     stats, banks = {}, {}
+    # Each condition is written to its own .npy as it completes, and an existing
+    # file is loaded instead of regenerated. A 15h build does not survive a
+    # Kaggle session cap or a crash otherwise, and a partial bank stays usable.
+    parts = os.path.join(OUT, "parts")
+    os.makedirs(parts, exist_ok=True)
     print("=== generator bank ===", flush=True)
     for dr in DEFECT_RATES:
         for cl in CLUSTERINGS:
-            cond = np.array([[dr, cl] + base[2:]] * args.per_condition, dtype=np.float32)
-            maps = sample(model, cond, args.size, dev, batch=args.batch, verbose=True)
             key = f"gen_dr{dr}_cl{cl}"
+            part = os.path.join(parts, f"{key}.npy")
+            if os.path.exists(part):
+                maps = np.load(part)
+                print(f"  {key}: resumed from {part}", flush=True)
+            else:
+                cond = np.array([[dr, cl] + base[2:]] * args.per_condition,
+                                dtype=np.float32)
+                maps = sample(model, cond, args.size, dev, batch=args.batch,
+                              verbose=True)
+                np.save(part, maps)
             banks[key] = maps
             stats[key] = bank_stats(maps)
             print(f"  {key}: dr {stats[key]['defect_rate']:.4f} "
                   f"I {stats[key]['morans_i']:.4f}", flush=True)
 
     print("=== iid + simulator banks ===", flush=True)
+    mid = CLUSTERINGS[len(CLUSTERINGS) // 2]
     for dr in DEFECT_RATES:
         # Match the iid type mix to the generator's mix at the mid clustering.
-        mix = stats[f"gen_dr{dr}_cl0.2"]["type_mix"]
+        mix = stats[f"gen_dr{dr}_cl{mid}"]["type_mix"]
         for name, maps in (
             (f"iid_dr{dr}", iid_bank(args.per_condition, args.size, dr, mix, rng)),
             (f"sim_dr{dr}", simulator_bank(args.per_condition, args.size, dr, rng)),

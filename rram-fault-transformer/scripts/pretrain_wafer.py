@@ -22,9 +22,9 @@ from model.transformer import FaultDistributionTransformer
 from training.losses import WeightedCrossEntropyLoss, class_weights_from_counts
 from training.trainer import Trainer, TrainerConfig
 
-DEFAULT_CACHE = os.path.expanduser(
+DEFAULT_CACHE = os.environ.get("RRAM_WAFER_CACHE", os.path.expanduser(
     "~/memrooster/Preprocessing-wafer/outputs/wafer_pretrain.pkl"
-)
+))
 
 
 def main() -> None:

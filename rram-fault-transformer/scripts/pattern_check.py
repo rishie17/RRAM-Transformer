@@ -49,8 +49,8 @@ def main() -> None:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--per-pattern", type=int, default=8)
     p.add_argument("--checkpoint", default="checkpoints/pretrain_v2/best.pt")
-    p.add_argument("--data", default=os.path.expanduser(
-        "~/memrooster/Preprocessing-wafer/outputs/wafer_pretrain_v2.pkl"))
+    p.add_argument("--data", default=os.environ.get("RRAM_WAFER_CACHE", os.path.expanduser(
+        "~/memrooster/Preprocessing-wafer/outputs/wafer_pretrain_v2.pkl")))
     p.add_argument("--batch", type=int, default=4)
     p.add_argument("--out", default="figures/pattern_check.png")
     args = p.parse_args()

@@ -187,8 +187,8 @@ def summary(ds_all, meta, ckpt_path, out):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--data", default=os.path.expanduser(
-        "~/memrooster/Preprocessing-wafer/outputs/wafer_pretrain.pkl"))
+    p.add_argument("--data", default=os.environ.get("RRAM_WAFER_CACHE", os.path.expanduser(
+        "~/memrooster/Preprocessing-wafer/outputs/wafer_pretrain.pkl")))
     p.add_argument("--checkpoint", default="checkpoints/wafer/best.pt")
     p.add_argument("--metrics", default="checkpoints/wafer/metrics.csv")
     p.add_argument("--out", default="figures")
