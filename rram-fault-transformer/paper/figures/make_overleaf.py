@@ -1,0 +1,206 @@
+"""Paper assets for Overleaf, from data already on disk. No sampling, no training.
+
+python -m paper.figures.make_overleaf
+
+Reads NUMBERS.json (never writes it), benchmark/banks/{banks.pkl,stats.json}
+and benchmark/pilot_raw.npz. Writes PDFs + 200-dpi PNG previews and
+table_seeds.tex to paper/overleaf_out/.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import pickle
+import sys
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+from matplotlib.colors import ListedColormap
+from matplotlib.patches import Patch
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(
+    os.path.abspath(__file__)))))
+
+import config
+from benchmark.pilot import bootstrap_paired
+from paper.numbers import load
+from scripts.finetune_rram import morans_i
+
+OUT = "paper/overleaf_out"
+W, HMAX = 3.5, 2.4  # IEEE single column, inches
+# Okabe-Ito, colour-blind safe
+BLUE, VERM, GREY = "#0072B2", "#D55E00", "#999999"
+FAULT_COLOURS = {  # index order follows config.FAULT_TYPES
+    "none": "#FFFFFF", "SA0": "#000000", "SA1": "#D55E00", "SA2": "#E69F00",
+    "SA3": "#F0E442", "SW_slow": "#56B4E9", "SW_fast": "#0072B2",
+    "Deep0": "#009E73", "Deep3": "#CC79A7", "Coupling": "#999999",
+}
+EXAMPLE_LEVELS = ["0.0", "0.2", "0.4"]  # of the pilot's 9-level sweep, dr 0.10
+
+def get(key):
+    """Full NUMBERS.json entry (value + metadata such as std, n). Read-only."""
+    return load()[key]
+
+
+plt.rcParams.update({
+    "font.family": "serif", "font.serif": ["STIXGeneral"], "mathtext.fontset": "stix", "font.size": 8,
+    "axes.labelsize": 8, "xtick.labelsize": 7, "ytick.labelsize": 7,
+    "legend.fontsize": 7, "pdf.fonttype": 42, "axes.linewidth": 0.6,
+})
+
+
+def save(fig, name):
+    w, h = fig.get_size_inches()
+    assert w <= W + 1e-6 and h <= HMAX + 1e-6, (name, w, h)
+    fig.savefig(f"{OUT}/{name}.pdf")
+    fig.savefig(f"{OUT}/{name}.png", dpi=200)
+    plt.close(fig)
+    print(f"wrote {OUT}/{name}.pdf (+png), {w:.2f} x {h:.2f} in")
+
+
+def tidy(ax):
+    for s in ("top", "right"):
+        ax.spines[s].set_visible(False)
+    ax.tick_params(width=0.6, length=2.5)
+
+
+def label(ax, s):
+    ax.set_title(s, loc="left", fontsize=8, pad=2)  # panel label, not a title
+
+
+def fig_examples(banks):
+    """Per level: the bank map whose own Moran's I is closest to the bank median."""
+    none = config.FAULT_TYPE_TO_IDX["none"]
+    cmap = ListedColormap([FAULT_COLOURS[t] for t in config.FAULT_TYPES])
+    fig, axes = plt.subplots(1, len(EXAMPLE_LEVELS), figsize=(W, 1.9), layout="constrained")
+    facts = []
+    for i, (ax, lv) in enumerate(zip(axes, EXAMPLE_LEVELS)):
+        maps = banks[f"gen_dr0.1_cl{lv}"]
+        Is = np.array([morans_i(m != none) for m in maps])
+        j = int(np.argmin(np.abs(Is - np.median(Is))))
+        m = maps[j]
+        dr = float((m != none).mean())
+        # pcolormesh, not imshow: cells stay vector in the PDF
+        ax.pcolormesh(m, cmap=cmap, vmin=-0.5, vmax=len(config.FAULT_TYPES) - 0.5,
+                      rasterized=False)
+        ax.invert_yaxis(); ax.set_aspect("equal")
+        ax.set_xticks([]); ax.set_yticks([])
+        for s in ax.spines.values():
+            s.set_linewidth(0.5)
+        ax.set_xlabel(f"$d$ = {dr:.3f}\n$I$ = {Is[j]:.3f}", fontsize=7, labelpad=2, linespacing=1.1)
+        label(ax, f"({'abc'[i]})")
+        facts.append(dict(level=lv, index=j, dr=dr, I=float(Is[j]),
+                          bank_median_I=float(np.median(Is)), n=len(maps)))
+    handles = [Patch(facecolor=FAULT_COLOURS[t], edgecolor="#444444", lw=0.3,
+                     label=t.replace("_", " ")) for t in config.FAULT_TYPES]
+    fig.legend(handles=handles, loc="outside lower center", ncol=5, frameon=False,
+               handlelength=0.9, handletextpad=0.3,
+               columnspacing=0.7, fontsize=6.5)
+    save(fig, "fig_examples")
+    return facts
+
+
+def fig_calibration():
+    fig, axes = plt.subplots(1, 2, figsize=(W, 1.75), layout="constrained")
+    for ax, knob, name, lab in ((axes[0], "defect", "defect rate", "(a)"),
+                                (axes[1], "clustering", "Moran's $I$", "(b)")):
+        x = np.array(get(f"knob.{knob}_asked")["value"])
+        g = get(f"knob.{knob}_got")
+        y, e = np.array(g["value"]), np.array(g["std"])
+        s = get(f"knob.{knob}_slope")
+        lo, hi = min(x.min(), (y - e).min()), max(x.max(), (y + e).max())
+        pad = 0.05 * (hi - lo)
+        ax.plot([lo - pad, hi + pad], [lo - pad, hi + pad], ls="--", lw=0.7, color=GREY)
+        ax.errorbar(x, y, yerr=e, fmt="o", ms=3, color=BLUE, lw=0.8, capsize=2)
+        ax.set_xlim(lo - pad, hi + pad); ax.set_ylim(lo - pad, hi + pad)
+        ax.set_aspect("equal")
+        ax.set_xlabel(f"requested {name}"); ax.set_ylabel("produced")
+        ax.text(0.04, 0.93, f"slope\n{s['value']:.3f} $\\pm$ {s['std']:.3f}",
+                transform=ax.transAxes, ha="left", va="top", fontsize=6.5)
+        tidy(ax); label(ax, lab)
+    save(fig, "fig_calibration")
+    return {"n_seeds": get("knob.clustering_got")["n_seeds"]}
+
+
+def fig_main():
+    r = np.load("benchmark/pilot_raw.npz")
+    stats = get("pilot.stats")
+    assert stats["defect_rate"] == 0.05, "pilot_raw.npz is expected to hold the dr 0.05 run"
+    assert np.allclose(r["floor"].mean(0), get("pilot.floor_mean")["value"])
+    x = r["produced_I"]
+    fig, ax = plt.subplots(figsize=(W, 2.1), layout="constrained")
+    cis = {}
+    for key, name, c, dx in (("floor", "unmitigated", VERM, -0.002),
+                             ("fault_aware", "fault-aware training", BLUE, 0.002)):
+        y = r[key]  # (repeats, conditions)
+        for row in y:
+            ax.scatter(x + dx, row, s=3, color=c, alpha=0.25, lw=0)
+        ci = np.array([bootstrap_paired(y[:, k]) for k in range(y.shape[1])])
+        cis[key] = ci
+        ax.errorbar(x + dx, ci[:, 0], yerr=[ci[:, 0] - ci[:, 1], ci[:, 2] - ci[:, 0]],
+                    fmt="o-", ms=2.8, lw=0.8, capsize=1.8, color=c, label=name)
+    ax.set_xlabel("produced map-level Moran's $I$")
+    ax.set_ylabel("accuracy (%)")
+    ax.legend(frameon=False, loc="lower left")
+    tidy(ax)
+    save(fig, "fig_main")
+    return {"repeats": int(r["floor"].shape[0]), "conditions": int(len(x)), "ci": cis}
+
+
+METRICS = [  # NUMBERS key, label, decimals
+    ("defect_rate_error", "Defect-rate error", 4),
+    ("coupling_adjacency", "Coupling adjacency", 4),
+    ("clustering_corr", "Clustering correlation", 4),
+    ("clustering_slope", "Clustering slope", 3),
+    ("fault_type_tv", "Fault-type TV distance", 4),
+    ("sa1_sa0", "SA1:SA0 ratio", 2),
+    ("epochs_to_stop", "Epochs to stop", 1),
+]
+
+
+def table_seeds():
+    t = get("seeds.table")
+    assert t["n_pretrained"] == 3 and t["n_scratch"] == 3, t["n_pretrained"]
+    v = t["value"]
+    lines = [r"\begin{tabular}{|l|c|c|c|}", r"\hline",
+             r"Metric & Pretrained ($n=3$) & Scratch ($n=3$) & exact $p$ \\", r"\hline"]
+    for k, name, d in METRICS:
+        m = v[k]
+        lines.append(f"{name} & ${m['pretrained_mean']:.{d}f} \\pm {m['pretrained_std']:.{d}f}$"
+                     f" & ${m['scratch_mean']:.{d}f} \\pm {m['scratch_std']:.{d}f}$"
+                     f" & {m['exact_p']:.2f} \\\\")
+    lines += [r"\hline", r"\end{tabular}"]
+    with open(f"{OUT}/table_seeds.tex", "w") as f:
+        f.write("\n".join(lines) + "\n")
+    print(f"wrote {OUT}/table_seeds.tex")
+
+
+def bank_invariance(stats):
+    """Fill item 3: produced dr and I per clustering condition at dr 0.10."""
+    rows = [(k, s["defect_rate"], s["morans_i"]) for k, s in stats.items()
+            if k.startswith("gen_dr0.1_")]
+    for k, d, i in rows:
+        print(f"  {k:20s} dr {d:.5f}  I {i:.4f}")
+    print(f"  max |dr - 0.10| = {max(abs(d - 0.10) for _, d, _ in rows):.5f}; "
+          f"I {min(i for *_, i in rows):.4f} - {max(i for *_, i in rows):.4f}")
+
+
+def main() -> None:
+    os.makedirs(OUT, exist_ok=True)
+    with open("benchmark/banks/banks.pkl", "rb") as f:
+        banks = pickle.load(f)
+    with open("benchmark/banks/stats.json") as f:
+        stats = json.load(f)
+    print(json.dumps(fig_examples(banks), indent=1))
+    print(fig_calibration())
+    m = fig_main()
+    print({k: np.round(v, 2).tolist() for k, v in m["ci"].items()})
+    table_seeds()
+    bank_invariance(stats)
+
+
+if __name__ == "__main__":
+    main()
