@@ -1,0 +1,27 @@
+# Remote command log — saksham@192.168.51.69
+# Every command executed on the remote, with timestamp. For the server owner on request.
+# Containment: only ~/memrooster/ is written; no sudo; no reads outside the project dir.
+
+2026-09-29T09:30:59Z  [local] ssh-keygen -t ed25519 (local only, no remote access yet)
+2026-09-29T09:40:34Z  ssh saksham@192.168.51.69 'hostname; pwd; nvidia-smi'
+2026-09-29T09:40:34Z  ssh saksham@192.168.51.69 'df -h $HOME; python3 -V; which sbatch srun squeue; free -g; nproc'
+# Both read-only. No writes, no sudo, no reads outside $HOME. nvidia-smi shows other
+# users' VRAM by necessity (rule 5); free-VRAM read only, process list NOT inspected.
+2026-09-29T09:48:24Z  ssh ... 'which python3.1x; ls /usr/bin/python3*; which conda'   (read-only)
+2026-09-29T09:48:24Z  ssh ... 'mkdir -p ~/memrooster'
+2026-09-29T09:48:24Z  rsync code -> ~/memrooster/ (excl .venv archive checkpoints data_generated *.pkl *.pt logs)
+2026-09-29T09:48:24Z  rsync checkpoints/ft_lrbody_1e4/best.pt + data_generated/rram_finetune_v2.pkl -> ~/memrooster/
+2026-09-29T09:48:24Z  ssh ... md5sum verify (both match local)
+2026-09-29T09:48:24Z  ssh ... 'python3.12 -m venv --without-pip ~/memrooster/.venv; curl get-pip.py; bootstrap pip'
+2026-09-29T09:48:24Z  ssh ... 'pip install torch(cu124) numpy scipy matplotlib' -> torch 2.6.0+cu124
+# All writes confined to ~/memrooster/. No sudo. No reads outside the project dir.
+2026-09-29T10:13:59Z  ssh ... CUDA_VISIBLE_DEVICES=7 batch-size probe (1..512)
+2026-09-29T10:13:59Z  rsync benchmark/banks.py -> ~/memrooster/ (earlier exclude had matched it)
+2026-09-29T10:13:59Z  ssh ... nohup CUDA_VISIBLE_DEVICES=7 python -m benchmark.banks --per-condition 500 --batch 32 --defect-rates 0.05 0.10
+# GPU pinned to device 7 (the idle one). All writes under ~/memrooster/.
+2026-10-04T13:13:04Z  ssh ... md5sum checkpoints/seed_*/best.pt data_generated/rram_finetune_v2.pkl  (read-only; all 7 match local)
+2026-10-04T13:13:04Z  rsync benchmark/aggregate_seeds.py scripts/{compare_arms,finetune_rram}.py paper/{numbers.py,NUMBERS.json} config.py model/ -> ~/memrooster/
+2026-10-04T13:13:04Z  ssh ... nohup CUDA_VISIBLE_DEVICES=4 python -m benchmark.aggregate_seeds --report sprint/GATE_B.md   (gate B, idle GPU 4)
+# All writes under ~/memrooster/. No sudo.
+2026-10-04T13:16:59Z  relaunch same command after a SyntaxError at import (no evaluation had run)
+2026-10-04T13:17:27Z  rsync back paper/NUMBERS.json, paper/figures/fig_seeds.png, sprint/GATE_B.md, logs/gate_b.log (read-only on remote)

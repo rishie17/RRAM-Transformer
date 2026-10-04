@@ -23,12 +23,22 @@ import torch
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import config
+from itertools import combinations
+
 from paper.numbers import put
 from scripts.compare_arms import (NONE, coupling_adjacency, evaluate, load,
                                   type_distribution)
 from scripts.finetune_rram import morans_i
 
 REPORT = "sprint/DAY_5_2026-09-27.md"
+# One-sided direction, fixed before seeing the n=3/3 data: the hypothesis is
+# "pretrained is better". Higher-is-better metrics are tested as-is; lower-is-
+# better as -x; target-seeking ones as -|x - target| (slope 1.0, SA1:SA0 at
+# Chen DATE 2017's 9.04/1.75).
+BETTER = {"defect_rate_error": lambda x: -x, "coupling_adjacency": lambda x: x,
+          "clustering_corr": lambda x: x, "clustering_slope": lambda x: -abs(x - 1.0),
+          "fault_type_tv": lambda x: -x, "sa1_sa0": lambda x: -abs(x - 9.04 / 1.75),
+          "epochs_to_stop": lambda x: -x}
 ASKS = [0.0, 0.1, 0.2, 0.3, 0.4]
 PRE, SCR = "#3b7dd8", "#c8553d"
 MIN_EPOCHS = 10  # fewer than this means a crash or a kill, not convergence
@@ -70,7 +80,9 @@ def main() -> None:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--data", default="data_generated/rram_finetune_v2.pkl")
     p.add_argument("--reps", type=int, default=3)
+    p.add_argument("--report", default="sprint/DAY_5_2026-09-27.md")
     args = p.parse_args()
+    globals()["REPORT"] = args.report
 
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     commit = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True,
@@ -99,8 +111,7 @@ def main() -> None:
         f"{time.strftime('%Y-%m-%d %H:%M')} · commit {commit} · {args.reps} "
         f"samples per clustering level\n")
     say(f"**n = {len(arms['pretrained'])} pretrained, {len(arms['scratch'])} "
-        f"scratch.** `seed_scr_2` crashed with a CUDA error and its retry was "
-        f"stopped to free the GPU, so the scratch arm is one short.\n")
+        f"scratch.**\n")
 
     results, epochs = {}, {}
     for tag, ckpts in arms.items():
@@ -112,6 +123,14 @@ def main() -> None:
         epochs[tag] = [epochs_to_stop(os.path.dirname(c)) for c in ckpts]
 
     keys = list(results["pretrained"][0].keys())
+    say("### Per-seed values (reviewer asked for these, not just mean +/- s.d.)\n")
+    for tag in ("pretrained", "scratch"):
+        say(f"**{tag}** (n={len(results[tag])})")
+        say("| metric | " + " | ".join(f"seed {i+1}" for i in range(len(results[tag]))) + " |")
+        say("|---|" + "---|" * len(results[tag]))
+        for k in keys:
+            say(f"| {k} | " + " | ".join(f"{r[k]:.4f}" for r in results[tag]) + " |")
+        say("")
     say("| metric | pretrained (n=%d) | scratch (n=%d) |"
         % (len(arms["pretrained"]), len(arms["scratch"])), "|---|---|---|")
     table = {}
@@ -145,29 +164,55 @@ def main() -> None:
             "The convergence-speed claim does not appear in the paper.")
 
     # ---- which metric gaps survive error bars?
-    say(f"\n### Which gaps survive the error bars?\n")
-    say("| metric | gap | larger s.d. | survives |", "|---|---|---|---|")
+    # Exact permutation test, replacing the ad-hoc "gap > 2x s.d." screen.
+    # With n=3 vs n=3 there are C(6,3)=20 splits, so the smallest achievable
+    # one-sided p is 1/20 = 0.05 -- reachable, where n=3/2 capped it at 0.10.
+    say(f"\n### Exact permutation test (all splits, one-sided)\n")
+    n_splits = len(list(combinations(range(len(pe) + len(se)), len(pe))))
+    say(f"n = {len(arms['pretrained'])} pretrained vs {len(arms['scratch'])} scratch "
+        f"-> **{n_splits} splits**, minimum achievable one-sided "
+        f"p = 1/{n_splits} = **{1/n_splits:.3f}**.\n")
+    say("| metric | pretrained | scratch | better arm | exact p, one-sided | p<=0.05 |",
+        "|---|---|---|---|---|---|")
     survivors = []
-    for k in keys:
-        t = table[k]
-        gap = abs(t["pretrained_mean"] - t["scratch_mean"])
-        sd = max(t["pretrained_std"], 0.0 if np.isnan(t["scratch_std"]) else t["scratch_std"])
-        ok = gap > 2 * sd
+    per_seed = {t: {k: [r[k] for r in results[t]] for k in keys} for t in results}
+    per_seed["pretrained"]["epochs_to_stop"] = pe.tolist()
+    per_seed["scratch"]["epochs_to_stop"] = se.tolist()
+    table["epochs_to_stop"] = {"pretrained_mean": float(pe.mean()), "pretrained_std": float(pe.std(ddof=1)),
+                               "scratch_mean": float(se.mean()), "scratch_std": float(se.std(ddof=1))}
+    for k in keys + ["epochs_to_stop"]:
+        f = BETTER[k]
+        pr = np.array([f(x) for x in per_seed["pretrained"][k]])
+        sc = np.array([f(x) for x in per_seed["scratch"][k]])
+        pool = np.concatenate([pr, sc])
+        idx = range(len(pool))
+        obs = pr.mean() - sc.mean()
+        one = two = 0
+        for combo in combinations(idx, len(pr)):
+            d = pool[list(combo)].mean() - pool[[i for i in idx if i not in combo]].mean()
+            one += d >= obs - 1e-12
+            two += abs(d) >= abs(obs) - 1e-12
+        pval, p2 = one / n_splits, two / n_splits
+        ok = pval <= 0.05
         survivors.append((k, ok))
-        say(f"| {k} | {gap:.4f} | {sd:.4f} | {'**yes**' if ok else 'no'} |")
-    say(f"\nCriterion: gap exceeds 2x the larger standard deviation. With "
-        f"n={len(pe)}/{len(se)} this is a crude screen, not a test.")
+        t = table[k]
+        say(f"| {k} | {t['pretrained_mean']:.4f} | {t['scratch_mean']:.4f} | "
+            f"{'pre' if obs > 0 else 'scratch' if obs < 0 else 'tie'} | "
+            f"**{pval:.3f}** (two-sided {p2:.3f}) | {'**yes**' if ok else 'no'} |")
+        t["exact_p"], t["exact_p_two_sided"] = float(pval), float(p2)
+    say(f"\nOne-sided p = fraction of the {n_splits} splits whose 'pretrained better' "
+        f"gap is at least the observed one. Direction fixed in advance (see BETTER).")
 
-    put("seeds.table", table, n_pretrained=len(pe), n_scratch=len(se),
-        note="seed_scr_2 crashed (CUDA error); retry stopped to free the GPU")
+    put("seeds.table", table, n_pretrained=len(pe), n_scratch=len(se), per_seed=per_seed,
+        test="exact permutation, one-sided (pretrained better), all C(6,3) splits")
     put("seeds.epochs_pretrained", pe.tolist())
     put("seeds.epochs_scratch", se.tolist())
     put("seeds.convergence_claim_survives", not overlap)
-    put("seeds.gaps_surviving_error_bars", [k for k, ok in survivors if ok])
+    put("seeds.gaps_p_le_0.05", [k for k, ok in survivors if ok])
 
     # ---- figure with error bars
-    show = ["defect_rate_error", "coupling_adjacency", "clustering_slope", "fault_type_tv"]
-    fig, axes = plt.subplots(1, len(show), figsize=(7.0, 2.4))
+    show = keys + ["epochs_to_stop"]
+    fig, axes = plt.subplots(1, len(show), figsize=(7.2, 2.4))
     for ax, k in zip(axes, show):
         t = table[k]
         m = [t["pretrained_mean"], t["scratch_mean"]]
@@ -175,8 +220,8 @@ def main() -> None:
         ax.bar([0, 1], m, yerr=e, capsize=4, color=[PRE, SCR], width=0.6,
                error_kw={"lw": 1, "ecolor": "#22262b"})
         ax.set_xticks([0, 1])
-        ax.set_xticklabels(["pre", "scratch"], fontsize=8)
-        ax.set_title(k.replace("_", " "), fontsize=8, fontweight="bold")
+        ax.set_xticklabels(["pre", "scratch"], fontsize=7)
+        ax.set_title(f"{k.replace('_', ' ')}\np={t['exact_p']:.2f}", fontsize=7, fontweight="bold")
         ax.tick_params(labelsize=7)
         ax.grid(axis="y", color="#eceff2", lw=0.6)
         ax.set_axisbelow(True)
