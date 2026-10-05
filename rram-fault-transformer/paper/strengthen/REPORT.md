@@ -23,7 +23,8 @@
    bit-for-bit (see below).
 8. **A10: `tests/test_harness.py` now writes `harness.tests_passed`.** No producing script existed
    before. Running it trains two small MNIST fixtures, as before.
-9. **E5 not run** (see RESULTS E5 and the confound below).
+9. **E5 extended beyond the brief:** a learning-rate-matched scratch arm (5 seeds) was added, because A5 found the arms used different body learning rates. It was pre-registered in RESULTS.md before any run. E5 itself ran exactly as specified. Training and evaluation ran on A40 GPUs 5–7 (GPUs 0–4 untouched; 4 was in use by another user). Every remote command is logged.
+10. **The paper was rebuilt as LaTeX** (`paper/iscas2027/main.tex`) from `ISCAS_2027.pdf`, because no .tex source was on disk. Fig. 1 was redrawn in TikZ. The brief said no prose; you then asked for the publication.
 
 ## NUMBERS.json: before vs after (byte-compared)
 - **Changed (1 key):** `harness.tests_passed`. It was {value true, n_checks 11, 25 Sep, hand-seeded}; it
@@ -61,6 +62,12 @@
    after the pair; the draft's single "96–98.5 %" merges the two.
 9. **A9:** Chen et al. 2015 (Trans. Comput.) is not on disk. The repo's record and the draft both cite
    Chen et al. DATE 2017.
+
+## E5 outcome
+Pretraining improves spatial conditioning fidelity after Holm correction at n = 5: coupling adjacency and
+clustering correlation against both scratch arms, and clustering slope against the matched arm. The
+defect-rate-error advantage reported at n = 3 was the learning-rate confound and is gone. Table I and
+§V-D of the paper are written from this.
 
 ## Produced
 | file | content |

@@ -207,6 +207,27 @@ def table_seeds(key="seeds", out=None, holm=False):
     print(f"wrote {path}")
 
 
+def table_seeds_e5(out):
+    """Table I for the paper: pretrained vs both scratch arms, Holm-adjusted p."""
+    A, B = get("seeds_n5.table"), get("seeds_lrmatched.table")
+    for k, _, _ in METRICS:  # same pretrained checkpoints, same eval seed
+        assert abs(A["value"][k]["pretrained_mean"] - B["value"][k]["pretrained_mean"]) < 1e-9, k
+    f = lambda m, s_, d: f"${m:.{d}f}\\pm{s_:.{d}f}$"
+    lines = [r"\begin{tabular}{|l|c|c|c|c|c|}", r"\hline",
+             r"& Pretrained & \multicolumn{2}{c|}{Scratch, body lr $3{\times}10^{-5}$}"
+             r" & \multicolumn{2}{c|}{Scratch, body lr $10^{-4}$} \\",
+             r"Metric & & mean & $p_\text{Holm}$ & mean & $p_\text{Holm}$ \\", r"\hline"]
+    for k, name, d in METRICS:
+        a_, b_ = A["value"][k], B["value"][k]
+        lines.append(f"{name} & {f(a_['pretrained_mean'], a_['pretrained_std'], d)}"
+                     f" & {f(a_['scratch_mean'], a_['scratch_std'], d)} & {a_['holm_p']:.3f}"
+                     f" & {f(b_['scratch_mean'], b_['scratch_std'], d)} & {b_['holm_p']:.3f} \\\\")
+    lines += [r"\hline", r"\end{tabular}"]
+    with open(out, "w") as fh:
+        fh.write("\n".join(lines) + "\n")
+    print(f"wrote {out}")
+
+
 def bank_invariance(stats):
     """Fill item 3: produced dr and I per clustering condition at dr 0.10."""
     rows = [(k, s["defect_rate"], s["morans_i"]) for k, s in stats.items()
@@ -245,4 +266,7 @@ def strengthen() -> None:
 
 
 if __name__ == "__main__":
-    strengthen() if "--strengthen" in sys.argv else main()
+    if "--table-e5" in sys.argv:
+        table_seeds_e5("paper/iscas2027/table_seeds.tex")
+    else:
+        strengthen() if "--strengthen" in sys.argv else main()

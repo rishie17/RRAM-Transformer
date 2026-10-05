@@ -31,3 +31,6 @@
 2026-10-05T11:05:13Z  rsync e5.sh -> ~/memrooster/; nohup e5.sh on CUDA_VISIBLE_DEVICES 5, 6, 7 (9 fine-tunes, strengthen E5; GPUs 0-4 not touched)
 # All writes under ~/memrooster/. No sudo.
 2026-10-05T11:05:29Z  relaunched GPU 6 and 7 chains individually (first launch only started GPU 5)
+2026-10-05T12:30:46Z  rsync benchmark/aggregate_seeds.py paper/{numbers.py,NUMBERS.json} scripts/{compare_arms,finetune_rram}.py -> ~/memrooster/
+2026-10-05T12:30:46Z  nohup aggregate_seeds --reps 20 --eval-seed 0 --key seeds_n5 on GPU 6; --key seeds_lrmatched (scrlr glob) on GPU 7 (E5 evaluation)
+2026-10-05T13:03:07Z  rsync back NUMBERS.json (seeds_n5.*, seeds_lrmatched.* merged locally), sprint/E5_*.md, fig_seeds_*.png, logs/e5_eval_*.log

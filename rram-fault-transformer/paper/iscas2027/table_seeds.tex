@@ -1,13 +1,14 @@
-\begin{tabular}{|l|c|c|c|}
+\begin{tabular}{|l|c|c|c|c|c|}
 \hline
-Metric & Pretrained ($n=3$) & Scratch ($n=3$) & exact $p$ \\
+& Pretrained & \multicolumn{2}{c|}{Scratch, body lr $3{\times}10^{-5}$} & \multicolumn{2}{c|}{Scratch, body lr $10^{-4}$} \\
+Metric & & mean & $p_\text{Holm}$ & mean & $p_\text{Holm}$ \\
 \hline
-Defect-rate error & $0.0031 \pm 0.0018$ & $0.0075 \pm 0.0029$ & 0.05 \\
-Coupling adjacency & $0.9972 \pm 0.0049$ & $0.9046 \pm 0.0159$ & 0.05 \\
-Clustering correlation & $0.9934 \pm 0.0073$ & $0.9925 \pm 0.0033$ & 0.40 \\
-Clustering slope & $0.894 \pm 0.046$ & $0.836 \pm 0.067$ & 0.15 \\
-Fault-type TV distance & $0.0592 \pm 0.0222$ & $0.0453 \pm 0.0047$ & 0.80 \\
-SA1:SA0 ratio & $5.78 \pm 2.49$ & $4.09 \pm 0.34$ & 1.00 \\
-Epochs to stop & $27.7 \pm 11.6$ & $36.7 \pm 4.2$ & 0.20 \\
+Defect-rate error & $0.0027\pm0.0019$ & $0.0069\pm0.0047$ & 0.222 & $0.0029\pm0.0019$ & 1.000 \\
+Coupling adjacency & $0.9957\pm0.0043$ & $0.8435\pm0.1014$ & 0.028 & $0.9815\pm0.0153$ & 0.048 \\
+Clustering correlation & $0.9972\pm0.0012$ & $0.9914\pm0.0025$ & 0.028 & $0.9907\pm0.0016$ & 0.028 \\
+Clustering slope & $0.888\pm0.020$ & $0.836\pm0.042$ & 0.079 & $0.852\pm0.016$ & 0.048 \\
+Fault-type TV distance & $0.0517\pm0.0108$ & $0.0325\pm0.0042$ & 1.000 & $0.0331\pm0.0050$ & 1.000 \\
+SA1:SA0 ratio & $5.26\pm1.28$ & $4.34\pm0.30$ & 1.000 & $4.27\pm0.31$ & 1.000 \\
+Epochs to stop & $25.8\pm8.6$ & $33.0\pm7.9$ & 0.298 & $27.8\pm3.4$ & 1.000 \\
 \hline
 \end{tabular}

@@ -127,14 +127,6 @@ and hotspot-placed coupling pairs are placed regardless of `cluster_frac` (`data
 whether they cause the floor was not tested. ±0.002 was hit by no setting; at 100 maps per setting the
 standard error of mean I is of that order, so that tolerance is at the measurement limit.
 
-## E5 — n = 5 per arm
-**Not run.** It is gated on E1–E4 being done by Wed 7 Oct night, and it needs about 4 GPU-hours plus
-evaluation. E1–E4 are now done, so it can still be run before the gate.
-
-**Before it runs:** LOOKUPS A5 found that the existing arms used **different body learning rates**
-(pretrained 1e-4, scratch 3e-5). Running E5 with the "identical recipe" would carry that confound into
-n = 5. The brief does not say which recipe to use; that is your call.
-
 ## E5 — pre-registration (written 5 Oct, before any E5 run started)
 **Training.** `scripts/finetune_rram.py --data data_generated/rram_finetune_v2.pkl --epochs 40 --patience 10`,
 all else default. New seeds 4 and 5.
@@ -152,3 +144,28 @@ on the same 7 metrics. **Holm correction across the 7 metrics.** Every raw and c
 - Comparison (ii) is pre vs scrlr, with the same test.
 
 Whichever result comes out is reported. Neither comparison replaces the other.
+
+## E5 — results (5 Oct, run as pre-registered above)
+All 9 fine-tunes ran on A40 GPUs 5–7 and stopped by the probe at epochs 19–34; each log confirms its
+body learning rate. Evaluation: all checkpoints, 5 levels × 20 maps, torch seed 0, 252 splits, Holm over
+7 metrics. Keys: `seeds_n5.*`, `seeds_lrmatched.*`. Reports: `sprint/E5_N5.md`, `sprint/E5_LRMATCHED.md`.
+
+| metric | pretrained (n=5) | scratch, lr 3e-5 (n=5) | p | Holm p | scratch, lr 1e-4 (n=5) | p | Holm p |
+|---|---|---|---|---|---|---|---|
+| defect-rate error | 0.0027 ± 0.0019 | 0.0069 ± 0.0047 | 0.056 | 0.222 | 0.0029 ± 0.0019 | 0.429 | 1.000 |
+| coupling adjacency | 0.9957 ± 0.0043 | 0.8435 ± 0.1014 | 0.004 | **0.028** | 0.9815 ± 0.0153 | 0.008 | **0.048** |
+| clustering correlation | 0.9972 ± 0.0012 | 0.9914 ± 0.0025 | 0.004 | **0.028** | 0.9907 ± 0.0016 | 0.004 | **0.028** |
+| clustering slope | 0.888 ± 0.020 | 0.836 ± 0.042 | 0.016 | 0.079 | 0.852 ± 0.016 | 0.008 | **0.048** |
+| fault-type TV | 0.0517 ± 0.0108 | 0.0325 ± 0.0042 | 0.988 | 1.000 | 0.0331 ± 0.0050 | 0.988 | 1.000 |
+| SA1:SA0 | 5.26 ± 1.28 | 4.34 ± 0.30 | 0.671 | 1.000 | 4.27 ± 0.31 | 0.579 | 1.000 |
+| epochs to stop | 25.8 ± 8.6 | 33.0 ± 7.9 | 0.099 | 0.298 | 27.8 ± 3.4 | 0.333 | 1.000 |
+
+- **(i) Brief's E5:** coupling adjacency and clustering correlation survive Holm (0.028 each). Defect-rate
+  error, which reached p = 0.05 at n = 3, does not (raw 0.056).
+- **(ii) Matched learning rate:** coupling adjacency, clustering correlation and clustering slope survive
+  Holm (0.048, 0.028, 0.048). **The defect-rate-error advantage disappears** (0.0027 vs 0.0029). It was the
+  learning-rate confound, not pretraining.
+- Scratch is closer on fault-type TV in both comparisons. The pre-registered direction gives p = 0.988;
+  two-sided p is 0.032, uncorrected and not pre-registered.
+- One lr-3e-5 scratch seed (seed 4) has coupling adjacency 0.667, which drives that arm's large s.d.
+- The convergence-speed claim stays dropped (±1 s.d. overlap in both comparisons).
