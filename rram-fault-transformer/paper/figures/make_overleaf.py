@@ -162,7 +162,7 @@ def fig_main():
 
 def fig_pilot_panels(name, paths, out):
     """One panel per defect rate, side by side, shared styling with fig_main."""
-    fig, axes = plt.subplots(1, len(paths), figsize=(W, 2.0), layout="constrained")
+    fig, axes = plt.subplots(1, len(paths), figsize=(W, 1.7), layout="constrained")
     res = {}
     for n, (ax, (lab, path)) in enumerate(zip(axes, paths)):
         res[lab] = pilot_panel(ax, path, legend=(n == 0))
@@ -186,21 +186,25 @@ METRICS = [  # NUMBERS key, label, decimals
 ]
 
 
-def table_seeds():
-    t = get("seeds.table")
-    assert t["n_pretrained"] == 3 and t["n_scratch"] == 3, t["n_pretrained"]
+def table_seeds(key="seeds", out=None, holm=False):
+    t = get(f"{key}.table")
+    npre, nscr = t["n_pretrained"], t["n_scratch"]
     v = t["value"]
-    lines = [r"\begin{tabular}{|l|c|c|c|}", r"\hline",
-             r"Metric & Pretrained ($n=3$) & Scratch ($n=3$) & exact $p$ \\", r"\hline"]
+    cols = "|l|c|c|c|c|" if holm else "|l|c|c|c|"
+    head = (f"Metric & Pretrained ($n={npre}$) & Scratch ($n={nscr}$) & $p$"
+            + (r" & Holm $p$" if holm else "") + r" \\")
+    lines = [r"\begin{tabular}{" + cols + "}", r"\hline", head, r"\hline"]
     for k, name, d in METRICS:
         m = v[k]
         lines.append(f"{name} & ${m['pretrained_mean']:.{d}f} \\pm {m['pretrained_std']:.{d}f}$"
                      f" & ${m['scratch_mean']:.{d}f} \\pm {m['scratch_std']:.{d}f}$"
-                     f" & {m['exact_p']:.2f} \\\\")
+                     f" & {m['exact_p']:.3f}" + (f" & {m['holm_p']:.3f}" if holm else "")
+                     + r" \\")
     lines += [r"\hline", r"\end{tabular}"]
-    with open(f"{OUT}/table_seeds.tex", "w") as f:
+    path = out or f"{OUT}/table_seeds.tex"
+    with open(path, "w") as f:
         f.write("\n".join(lines) + "\n")
-    print(f"wrote {OUT}/table_seeds.tex")
+    print(f"wrote {path}")
 
 
 def bank_invariance(stats):

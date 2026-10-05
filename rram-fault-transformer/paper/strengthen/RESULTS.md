@@ -134,3 +134,21 @@ evaluation. E1–E4 are now done, so it can still be run before the gate.
 **Before it runs:** LOOKUPS A5 found that the existing arms used **different body learning rates**
 (pretrained 1e-4, scratch 3e-5). Running E5 with the "identical recipe" would carry that confound into
 n = 5. The brief does not say which recipe to use; that is your call.
+
+## E5 — pre-registration (written 5 Oct, before any E5 run started)
+**Training.** `scripts/finetune_rram.py --data data_generated/rram_finetune_v2.pkl --epochs 40 --patience 10`,
+all else default. New seeds 4 and 5.
+- **(i) As specified.** Pretrained `--lr-body 1e-4` (seed_pre_4, _5) and scratch `--scratch`, body lr
+  3e-5 (seed_scr_4, _5). Each recipe is identical to its existing arm, so n = 5 per arm.
+- **(ii) Confound control (added; not in the brief).** Scratch `--scratch --lr-body 1e-4`, seeds 1–5
+  (seed_scrlr_1.._5). This matches the pretrained arm's body learning rate.
+
+**Evaluation.** All checkpoints, with the identical probe from `benchmark/aggregate_seeds.py`. 5 clustering
+levels × **20 maps** per level, **fixed sampling seed** (torch seed 0 before each checkpoint's generation).
+
+**Test.** Exact one-sided permutation over all C(10,5) = 252 splits, with the same directions as gate (b),
+on the same 7 metrics. **Holm correction across the 7 metrics.** Every raw and corrected p is reported.
+- Comparison (i) is pre vs scr. It is the brief's E5.
+- Comparison (ii) is pre vs scrlr, with the same test.
+
+Whichever result comes out is reported. Neither comparison replaces the other.

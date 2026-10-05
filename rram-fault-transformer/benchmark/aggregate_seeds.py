@@ -58,8 +58,10 @@ def epochs_to_stop(ckpt_dir):
         return sum(1 for _ in csv.reader(f)) - 1
 
 
-def metrics_for(ckpt, dev, size, real_dist, reps):
+def metrics_for(ckpt, dev, size, real_dist, reps, eval_seed=None):
     model = load(ckpt, dev)
+    if eval_seed is not None:  # same sampling stream for every checkpoint
+        torch.manual_seed(eval_seed)
     base = [0.14, 0.0, 0.23, 0.15, 0.0, 0.34, 0.19]
     rows = np.array([[*base[:1], a, *base[2:]] for a in ASKS], dtype=np.float32)
     v = evaluate(model, dev, size, rows, ASKS, reps)
@@ -80,6 +82,11 @@ def main() -> None:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--data", default="data_generated/rram_finetune_v2.pkl")
     p.add_argument("--reps", type=int, default=3)
+    p.add_argument("--pre-glob", default="checkpoints/seed_pre_[0-9]/best.pt")
+    p.add_argument("--scr-glob", default="checkpoints/seed_scr_[0-9]/best.pt")
+    p.add_argument("--eval-seed", type=int, default=None)
+    p.add_argument("--key", default="seeds", help="NUMBERS.json key prefix")
+    p.add_argument("--fig", default="paper/figures/fig_seeds.png")
     p.add_argument("--report", default="sprint/DAY_5_2026-09-27.md")
     args = p.parse_args()
     globals()["REPORT"] = args.report
@@ -94,8 +101,8 @@ def main() -> None:
     real_dist = type_distribution(real)
 
     arms = {}
-    for tag, pattern in (("pretrained", "checkpoints/seed_pre_*/best.pt"),
-                         ("scratch", "checkpoints/seed_scr_*/best.pt")):
+    # [0-9] not *: seed_scr_* would also match seed_scrlr_* and mix the arms.
+    for tag, pattern in (("pretrained", args.pre_glob), ("scratch", args.scr_glob)):
         # Excluding by directory name alone missed a 3-epoch stub left behind
         # by a killed retry, whose probe was 0.697 against ~0.13 for converged
         # runs. Averaging that in would have corrupted the arm.
@@ -118,7 +125,7 @@ def main() -> None:
         rows = []
         for c in ckpts:
             print(f"  evaluating {c}", flush=True)
-            rows.append(metrics_for(c, dev, size, real_dist, args.reps))
+            rows.append(metrics_for(c, dev, size, real_dist, args.reps, args.eval_seed))
         results[tag] = rows
         epochs[tag] = [epochs_to_stop(os.path.dirname(c)) for c in ckpts]
 
@@ -200,15 +207,27 @@ def main() -> None:
             f"{'pre' if obs > 0 else 'scratch' if obs < 0 else 'tie'} | "
             f"**{pval:.3f}** (two-sided {p2:.3f}) | {'**yes**' if ok else 'no'} |")
         t["exact_p"], t["exact_p_two_sided"] = float(pval), float(p2)
+    # Holm step-down across the metrics tested (pre-registered for E5)
+    order = sorted(table, key=lambda k: table[k]["exact_p"])
+    m, run = len(order), 0.0
+    for i, k in enumerate(order):
+        run = max(run, min(1.0, (m - i) * table[k]["exact_p"]))
+        table[k]["holm_p"] = run
+    say("\n| metric | exact p | Holm-adjusted p | Holm <= 0.05 |", "|---|---|---|---|")
+    for k in table:
+        say(f"| {k} | {table[k]['exact_p']:.4f} | {table[k]['holm_p']:.4f} | "
+            f"{'**yes**' if table[k]['holm_p'] <= 0.05 else 'no'} |")
     say(f"\nOne-sided p = fraction of the {n_splits} splits whose 'pretrained better' "
         f"gap is at least the observed one. Direction fixed in advance (see BETTER).")
 
-    put("seeds.table", table, n_pretrained=len(pe), n_scratch=len(se), per_seed=per_seed,
-        test="exact permutation, one-sided (pretrained better), all C(6,3) splits")
-    put("seeds.epochs_pretrained", pe.tolist())
-    put("seeds.epochs_scratch", se.tolist())
-    put("seeds.convergence_claim_survives", not overlap)
-    put("seeds.gaps_p_le_0.05", [k for k, ok in survivors if ok])
+    put(f"{args.key}.table", table, n_pretrained=len(pe), n_scratch=len(se), per_seed=per_seed,
+        test=f"exact permutation, one-sided (pretrained better), all {n_splits} splits, Holm",
+        reps=args.reps, eval_seed=args.eval_seed, pre_glob=args.pre_glob, scr_glob=args.scr_glob)
+    put(f"{args.key}.gaps_holm_le_0.05", [k for k in table if table[k]["holm_p"] <= 0.05])
+    put(f"{args.key}.epochs_pretrained", pe.tolist())
+    put(f"{args.key}.epochs_scratch", se.tolist())
+    put(f"{args.key}.convergence_claim_survives", not overlap)
+    put(f"{args.key}.gaps_p_le_0.05", [k for k, ok in survivors if ok])
 
     # ---- figure with error bars
     show = keys + ["epochs_to_stop"]
@@ -231,8 +250,8 @@ def main() -> None:
                  f"(n={len(pe)} / {len(se)})", fontsize=9, fontweight="bold")
     fig.tight_layout()
     os.makedirs("paper/figures", exist_ok=True)
-    fig.savefig("paper/figures/fig_seeds.png", dpi=300, bbox_inches="tight")
-    say(f"\nWrote `paper/figures/fig_seeds.png`")
+    fig.savefig(args.fig, dpi=300, bbox_inches="tight")
+    say(f"\nWrote `{args.fig}`")
 
 
 if __name__ == "__main__":

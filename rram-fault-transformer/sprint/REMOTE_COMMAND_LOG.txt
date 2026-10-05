@@ -26,3 +26,8 @@
 2026-10-04T13:16:59Z  relaunch same command after a SyntaxError at import (no evaluation had run)
 2026-10-04T13:17:27Z  rsync back paper/NUMBERS.json, paper/figures/fig_seeds.png, sprint/GATE_B.md, logs/gate_b.log (read-only on remote)
 2026-10-05T10:39:35Z  ssh ... ls ~/memrooster/logs; grep 'discriminative LR' ~/memrooster/logs/*scr_2*.log  (read-only, project dir; strengthen A5)
+2026-10-05T11:05:13Z  ssh ... md5sum training code (read-only; matches local)
+2026-10-05T11:05:13Z  rsync checkpoints/pretrain_v2/best.pt -> ~/memrooster/checkpoints/pretrain_v2/ (md5 verified)
+2026-10-05T11:05:13Z  rsync e5.sh -> ~/memrooster/; nohup e5.sh on CUDA_VISIBLE_DEVICES 5, 6, 7 (9 fine-tunes, strengthen E5; GPUs 0-4 not touched)
+# All writes under ~/memrooster/. No sudo.
+2026-10-05T11:05:29Z  relaunched GPU 6 and 7 chains individually (first launch only started GPU 5)

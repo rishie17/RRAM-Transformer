@@ -1,0 +1,174 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{cite}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\usepackage[hidelinks]{hyperref}
+\usepackage{iftex}
+% Local XeTeX builds only: match the Times metrics pdfLaTeX gives IEEEtran on Overleaf.
+\ifXeTeX\usepackage{fontspec}\setmainfont{texgyretermes}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic]\fi
+
+\begin{document}
+
+\title{Spatially Controllable Generative Fault Maps for RRAM Fault-Tolerance Testing: Measuring the Cost of Clustered Faults}
+
+\author{\IEEEauthorblockN{[author list]}
+\IEEEauthorblockA{Department of Electrical Engineering, Indian Institute of Technology Hyderabad, India}}
+
+\maketitle
+
+\begin{abstract}
+Testing fault-tolerance schemes for RRAM-based neural computing systems requires fault maps, and with few measured maps available these are synthesized: most often as independently and uniformly placed stuck-at faults, and in recent generative test methodology as independent per-cell perturbation. Such models do not let the clustering of faults be set while their number is held fixed, so the effect of clustering on accuracy has, to our knowledge, been compared only between a few prescribed fault distributions. We present a conditional autoregressive transformer that takes target fault statistics as input---defect rate and spatial autocorrelation (Moran's~$I$)---and generates typed RRAM crossbar fault maps. Pretrained on 37,943 real wafer defect maps and fine-tuned on synthetic typed RRAM faults, it tracks requested defect rate and Moran's~$I$ with slopes of $0.972\pm0.004$ and $0.879\pm0.024$ over three training seeds, and holds the defect rate within $0.0012$ of target across a clustering sweep. Sweeping clustering at a fixed fault count, we find that clustered faults cost more accuracy than scattered faults: on MNIST at a 5\% defect rate, $4.78$ points for an unmitigated network and $1.58$ points under fault-aware training, with 95\% confidence intervals excluding zero; the effect replicates at 10\% and on Fashion-MNIST, where all four accuracy-versus-clustering slopes are negative with intervals excluding zero. We verify that the imposed clustering survives crossbar tiling and differential-pair mapping. All RRAM fault data in this study is synthetic.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Resistive RAM, fault tolerance, generative models, test data generation, spatial statistics, neuromorphic computing
+\end{IEEEkeywords}
+
+\section{Introduction}
+RRAM-based computing systems (RCS) perform vector--matrix multiplication in a single analog step inside the memory array, avoiding the data movement that limits von Neumann architectures~\cite{vatti2022}. Immature fabrication, however, leaves a substantial fraction of cells stuck---about 10\% in a fabricated array~\cite{xia2018,chen2015}---so fault tolerance is a precondition for deployment.
+
+Fault-tolerance schemes---redundancy, remapping, retraining and fault-aware training~\cite{xia2018,xia2019,vatti2022,vatti2023,zhang2020,liu2017,chen2017}---are evaluated on synthetic fault maps, and the fault model is commonly the simplest one, with faults ``independently and uniformly distributed''~\cite{xu2020}. Recent generative test methodology for RCS likewise perturbs cells independently, $\tilde{X}=X+\eta$ with i.i.d.\ Gaussian $\eta$~\cite{vatti2025}. The underlying physics is not independent: resistive bridges between adjacent rows or columns couple neighbouring cells~\cite{kannan2015}, the stuck-at distribution of an array depends on position relative to its voltage sources~\cite{xia2018}, and manufacturing defects in general form spatially clustered patterns~\cite{wang2020}.
+
+Whether clustering matters has been examined only coarsely. Xia et al.\ showed that non-uniform stuck-at densities raise the redundancy their repair scheme requires~\cite{xia2018}, and Yadav et al.\ observed that faults concentrated in whole rows or columns degrade accuracy more than randomly placed ones~\cite{yadav2023}. Both compare a few prescribed distributions. How the cost scales with the degree of clustering at a fixed fault count, and whether it persists under fault-aware training, has to our knowledge not been measured. Uniform injection has no clustering control, and parametric simulators expose generation parameters that must be calibrated against the resulting statistic rather than accepting it as an input.
+
+We address this with a generative model that takes the target statistics as input, extending generative test methodology for RCS~\cite{vatti2025} from independent perturbation to spatially structured, typed faults (Fig.~\ref{fig:pipeline}). Our contributions are:
+\begin{enumerate}
+\item A conditional autoregressive transformer that generates typed RRAM crossbar fault maps to a requested defect rate and Moran's~$I$, pretrained on real wafer defect maps and fine-tuned on synthetic RRAM faults. Over three training seeds it tracks the two statistics with slopes of $0.972\pm0.004$ and $0.879\pm0.024$, and holds the defect rate within $0.0012$ of target across a clustering sweep.
+\item A graded measurement of the accuracy cost of clustering at fixed fault count, for an unmitigated and a fault-aware-trained network, at two defect rates and on two datasets, with paired repeats and bootstrap confidence intervals. Its direction agrees with the categorical observation of~\cite{yadav2023}; it adds the magnitude per unit of clustering, and shows that a significant cost remains under fault-aware training.
+\item A check, which we have not seen reported, that clustering imposed per crossbar survives tiling across a layer and differential-pair mapping.
+\end{enumerate}
+
+\section{Related Work}
+\subsection{Fault tolerance and fault models}
+Redundancy schemes add spare rows or columns~\cite{xia2018}; mapping approaches permute or transform weights so that faulty cells carry values close to the intended ones~\cite{zhang2020,liu2017}; retraining approaches exploit the inherent tolerance of neural networks once faults are detected~\cite{xia2019,vatti2022}; and fault-aware training injects faults during training so that the deployed network is robust in advance~\cite{chen2017}. These schemes are evaluated under uniform independent faults~\cite{xu2020}, prescribed non-uniform densities~\cite{xia2018}, or hand-specified categories such as faults limited to a few blocks, rows or columns~\cite{yadav2023}. Xia et al.\ note that the stuck-at distribution of an emerging RRAM array may be unknown or unpredictable~\cite{xia2018}, which argues for treating it as a variable.
+
+\begin{figure}[t]
+\centering
+\resizebox{\columnwidth}{!}{%
+\begin{tikzpicture}[font=\scriptsize, node distance=3mm,
+  box/.style={draw, rounded corners=1pt, align=center, inner sep=2pt, minimum height=7mm},
+  arr/.style={-{Stealth[length=1.6mm]}}]
+\node[box] (w) {MixedWM38\\wafer maps\\(37,943)};
+\node[box, right=of w] (s1) {Stage 1:\\pretrain};
+\node[box, right=of s1] (s2) {Stage 2:\\fine-tune};
+\node[box, above=2mm of s2] (r) {Synthetic typed\\RRAM faults};
+\node[box, right=of s2] (g) {Conditional\\generator};
+\node[box, above=2mm of g] (t) {Targets\\$(d, I, \ldots)$};
+\node[box, right=of g] (x) {Tile $32{\times}32$,\\diff.\ pair};
+\node[box, right=of x] (a) {Inject;\\accuracy\\vs.\ $I$};
+\draw[arr] (w) -- (s1); \draw[arr] (s1) -- (s2); \draw[arr] (r) -- (s2);
+\draw[arr] (s2) -- (g); \draw[arr] (t) -- (g); \draw[arr] (g) -- (x); \draw[arr] (x) -- (a);
+\end{tikzpicture}}
+\caption{Pipeline. The generator is pretrained on real wafer defect maps, fine-tuned on synthetic typed RRAM faults, and then sampled at requested statistics; generated maps are tiled onto crossbars and injected into the network under test.}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection{Generative models for defect data}
+Generative adversarial networks have been used to synthesize wafer bin maps of specified defect-pattern classes to augment imbalanced classifier training data~\cite{park2023}, and generative test methodology for RCS synthesizes perturbed weights for fault-tolerance testing~\cite{vatti2025}. Our generator differs in what it is asked for and how it is judged: it is conditioned on continuous spatial statistics rather than a pattern label, it emits typed crossbar faults, and it is evaluated by whether the requested statistics are produced and reach the network, not by visual realism.
+
+\section{Spatially-Conditioned Fault Map Generation}
+\subsection{Representation and conditioning}
+A fault map is an $R\times C$ grid of discrete cell states drawn from a vocabulary of ten classes: a healthy state and nine fault types (SA0--SA3, slow- and fast-write, Deep0, Deep3 and coupling); whole-line defects in the training data are composed of these classes along a row or column. The grid is flattened row-major and modelled autoregressively, so each cell is generated conditioned on all previously generated cells; this is the mechanism by which spatial dependence, rather than independent per-cell sampling, is expressed. Fig.~\ref{fig:examples} shows generated maps at three clustering levels.
+
+During pretraining the conditioning vector carries the target defect rate, the target Moran's~$I$ and the SA1 share of faulty cells; for fine-tuning it is extended to seven dimensions by the shares of faulty cells that are coupling faults, whole-line defects, write faults and deep-state faults, the first three unchanged. Clustering is quantified by Moran's~$I$~\cite{moran1950} with rook adjacency over live cells:
+\begin{equation}
+I=\frac{N}{W}\cdot\frac{\sum_i\sum_j w_{ij}(x_i-\bar{x})(x_j-\bar{x})}{\sum_i (x_i-\bar{x})^2},
+\end{equation}
+where $x_i\in\{0,1\}$ marks a faulty cell, $w_{ij}$ is the adjacency weight and $W$ their sum. $I\approx0$ indicates spatial independence; larger values indicate clustering.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_examples.pdf}
+\caption{Generated fault maps at a requested defect rate of $0.10$ and requested clustering of (a)~$0.00$, (b)~$0.20$ and (c)~$0.40$. Each is the map in its 500-map bank whose Moran's~$I$ is closest to the bank median; $d$ and $I$ are that map's produced defect rate and Moran's~$I$.}
+\label{fig:examples}
+\end{figure}
+
+\subsection{Architecture}
+A decoder-only transformer ($d_\text{model}=256$, 8 layers, 8 heads, 7.5M parameters) with learned two-dimensional positional embeddings generates the grid. The conditioning vector enters twice: as a prefix token, and through feature-wise linear modulation (FiLM) producing a per-block scale and shift, with the FiLM output projection zero-initialised so that pretraining starts from an identity. In a single preliminary run with prefix conditioning alone, requested clustering was tracked with a slope of $0.263$ and saturated beyond $I=0.40$; we attribute this to the conditioning signal fading over 1024 autoregressive steps, but that run also used a clustering label computed over the whole grid rather than live cells, so the two changes are confounded and we do not attribute the improvement to FiLM alone.
+
+\subsection{Two-stage training}
+We are not aware of a public dataset of measured RRAM crossbar fault maps. We therefore pretrain on 37,943 real wafer defect maps (MixedWM38)~\cite{wang2020}, which share a key property with the target domain---a grid of pass/fail cells in which defects are spatially correlated---and fine-tune on synthetic typed RRAM faults. Pretraining is intended to supply a spatial prior; fine-tuning supplies the RRAM fault vocabulary. Fine-tuning data is generated with stuck-at rates calibrated to the approximately 5:1 SA1:SA0 ratio (9.04\% vs 1.75\% of cells) reported for a fabricated array~\cite{chen2015}, with coupling faults placed as adjacent pairs within the defect budget rather than in addition to it, and with whole-line opens and shorts included.
+
+At fine-tuning, all transferable wafer-model weights---the transformer body, FiLM layers and positional embeddings---are copied; the new fault classes are initialised from the wafer model's faulty-cell embedding plus mutually orthogonal offsets, and new conditioning dimensions start at zero. The body is frozen for two epochs and then trained at learning rate $10^{-4}$. Checkpoints are selected, and training is stopped, by a generation probe---defect-rate error, clustering error and coupling adjacency measured on sampled maps---rather than by validation loss, since a conditional generator can improve its likelihood while honouring its conditioning less well.
+
+\section{Experimental Setup}
+Generated maps are tiled onto $32\times32$ crossbars and injected into an MLP (784--200--10) trained on MNIST and, separately, on Fashion-MNIST, using a differential-pair representation in which each weight is stored across two arrays with independent fault maps. Weights map linearly onto the conductance range of each array. SA0 and SA1 fix a cell at minimum and maximum conductance, SA2 at two-thirds of the range and SA3 at maximum (so SA3 acts as SA1 in this harness); write and deep-state faults move a cell from the programming level ($q=4$) nearest its target to the level below it (above, at the lowest level); and both cells of a coupled pair are pulled to the first intermediate level. Clean test accuracy is 97.88\% (MNIST) and 88.17\% (Fashion-MNIST). Fault-aware training~\cite{chen2017} retrains the network for four epochs with fresh faults drawn for every mini-batch from a bank of uniformly placed faults at the evaluated defect rate, with the generator's fault-type mix (clean accuracy 97.31\% at 5\% and 96.48\% at 10\% on MNIST), so it is trained only on spatially uncorrelated faults. All fault rates are nominal, but nearly all faults are effective here: 98.2--98.3\% of injected faults change a stored conductance, the exceptions being SA0 faults on cells already at minimum conductance.
+
+The injection harness is validated by a 13-check test suite, including exact recovery of clean accuracy under fault-free maps (weights unchanged to $2.98\times10^{-8}$) and a monotone dose response from 97.2\% to 27.7\% accuracy across fault rates from 0 to 20\%.
+
+Each condition uses a paired design: network instance, tile positions and random seed are held fixed across conditions, and only the fault-map source varies. Twelve repeats are drawn per condition from pre-generated banks of 500 maps, and 95\% confidence intervals are percentile bootstraps over repeats (2,000 resamples). Banks are generated by a single pretrained checkpoint; the conditioning statistics of Section~\ref{sec:fidelity} are averaged over three independently trained seeds.
+
+\section{Results}
+\subsection{Conditioning fidelity}\label{sec:fidelity}
+Fig.~\ref{fig:calibration} plots produced against requested statistics. Over three independently trained seeds, defect rate is reproduced with slope $0.972\pm0.004$ and clustering with slope $0.879\pm0.024$. The clustering range is mildly compressed: a request of $I=0.40$ yields $0.380\pm0.021$. Critically for the experiment that follows, the produced defect rate is invariant across the clustering sweep: in the banks used below, it stays within $0.0012$ of its $0.10$ target while produced $I$ spans $0.022$--$0.375$. Clustering changes while the number of faults does not.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_calibration.pdf}
+\caption{Conditioning fidelity: produced against requested (a)~defect rate, at requested $I=0.20$, and (b)~Moran's~$I$, at requested defect rate $0.10$. Markers: mean over three independently trained seeds, three maps per seed per point; bars: $\pm1$~s.d.\ across seeds; dashed: $y=x$.}
+\label{fig:calibration}
+\end{figure}
+
+\subsection{Clustering survives tiling and differential-pair mapping}
+A $784\times200$ layer is covered by 175 independently generated $32\times32$ maps, doubled for the differential pair, so the network could in principle experience a diluted version of the requested structure. We measure Moran's~$I$ over the assembled layer, counting a weight as faulty if either array of its pair is. Between requested clustering $0.00$ and $0.40$, the span of layer-level $I$ is 98.3--98.5\% of the per-map span after tiling and 96.3--97.8\% after the differential pair, across the two defect rates. The manipulation therefore reaches the network, and we report per-map statistics.
+
+\subsection{The cost of spatial clustering}
+Fig.~\ref{fig:cost}(a,b) shows MNIST accuracy against produced clustering. At a 5\% defect rate and identical fault count, paired differences between clustered ($I=0.40$ requested) and scattered ($I=0.00$) faults are $-4.78$ points without mitigation (95\% CI $[-8.73,-0.98]$) and $-1.58$ points under fault-aware training ($[-3.05,-0.40]$). Across all nine levels, linear fits give slopes of $-23.0$ ($[-32.3,-14.3]$) and $-7.4$ ($[-11.5,-4.0]$) points per unit $I$ respectively. At a 10\% defect rate the paired differences are $-5.74$ ($[-10.58,-1.11]$) and $-2.11$ points ($[-3.77,-0.37]$). Seven of eight intervals across the two rates exclude zero; the exception is the unmitigated slope at $0.10$.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_main.pdf}\\[1mm]
+\includegraphics[width=\columnwidth]{figures/fig_fmnist.pdf}
+\caption{Accuracy against produced map-level Moran's~$I$. Top: MNIST at defect rates (a)~$0.05$ and (b)~$0.10$. Bottom: Fashion-MNIST at (a)~$0.05$ and (b)~$0.10$. Faint points: 12 paired repeats per level; markers and bars: mean and 95\% bootstrap CI. Series are offset slightly in $x$ for legibility.}
+\label{fig:cost}
+\end{figure}
+
+Fault-aware training is not bit-reproducible on our GPU: retraining it with identical seeds moved the 5\% paired difference to $-2.15$ ($[-4.33,-0.55]$) and the 10\% one from $-2.63$ to the $-2.11$ above, without changing which intervals exclude zero; the unmitigated arm reproduced exactly.
+
+On Fashion-MNIST (Fig.~\ref{fig:cost}, bottom), all four slopes are negative with intervals excluding zero: $-19.7$ ($[-33.7,-5.0]$) and $-9.1$ ($[-17.8,-1.3]$) points per unit $I$ at 5\%, and $-17.9$ ($[-27.1,-7.7]$) and $-18.5$ ($[-26.5,-11.2]$) at 10\%, unmitigated and fault-aware respectively. The endpoint differences are noisier; two of four intervals include zero (fault-aware at 5\%, $-2.25$ $[-5.85,1.03]$; unmitigated at 10\%, $-5.94$ $[-12.66,0.98]$).
+
+The scattered end of the sweep matches conventional testing. Uniformly placed faults at the same rate, evaluated in the same pairing, are indistinguishable from generated maps at $I\approx0$ in three of four scheme--rate combinations; for the fault-aware network at 10\%, which was trained on that uniform bank, uniform faults cost $1.72$ ($[0.35,3.16]$) points less.
+
+We claim that clustered faults are more damaging than scattered faults at matched fault count. We do not claim that accuracy declines monotonically with clustering: per-level values are non-monotone (Fig.~\ref{fig:cost}). Nor do we claim that fault-aware training reduces the sensitivity to clustering: the difference between the two schemes' costs, in accuracy points, is negative in all four dataset--rate combinations but its confidence interval includes zero in each.
+
+\subsection{Effect of wafer pretraining}
+\begin{table}[t]
+\caption{Pretrained versus from-scratch fine-tuning (mean $\pm$ s.d.). Exact one-sided permutation $p$ over all splits; SA1:SA0 target 5.17.}
+\label{tab:seeds}
+\centering
+\footnotesize\setlength{\tabcolsep}{3pt}
+\input{table_seeds}
+\end{table}
+
+[PRETRAINING PARAGRAPH --- to be written from the n = 5 result (E5), including the matched-learning-rate control.]
+
+\section{Limitations}
+All RRAM fault data here is synthetic, calibrated to published stuck-at statistics but not validated against measured silicon; the wafer maps are the only fabricated-device data in the pipeline. We evaluate one network architecture on two datasets with one mitigation strategy; remapping may respond to clustering differently, and grouping-based remapping has been reported to benefit from it~\cite{yadav2023}. The generator's advantage is that the target statistic is an input, not that its maps are more varied or more realistic: at matched defect rate and Moran's~$I$, its maps show no broader morphology than a parametric hotspot simulator (an exact fault budget spent on optional line defects, adjacent coupling pairs, and single cells placed by Gaussian-hotspot weight, a set fraction contiguously) on any of six shape statistics. That simulator also holds the defect rate fixed, and its $I$ rises monotonically with its contiguity parameter, so above $I\approx0.11$ a calibrated lookup could plausibly replace conditioning; at a 0.10 defect rate it produced no maps below $I=0.106$ over a 36-setting grid. On the MixedWM38 pattern classes we examined, the wafer-stage model matches requested clustering but not global layout (for example, centre-concentrated wafers), since neither conditioning statistic encodes where clusters sit. Generation is autoregressive over 1024 positions without key--value caching, which limits throughput.
+
+\section{Conclusion}
+We presented a generative model that produces typed RRAM fault maps to a requested defect rate and degree of spatial clustering, and used it to measure the accuracy cost of clustering at fixed fault count. In our setting, clustered faults cost an unmitigated MNIST network $4.78$--$5.74$ accuracy points more than scattered faults, and a fault-aware-trained network $1.58$--$2.11$ points, at 5\% and 10\% defect rates; the cost recurs on Fashion-MNIST, and the imposed clustering survives tiling and differential-pair mapping. Evaluations that assume uniformly distributed faults therefore overstate accuracy to the extent that deployed faults cluster. Because clustering is an input to the generator rather than a by-product, the same model can in principle be fine-tuned on measured RRAM fault maps when they become available, and spatial structure can be reported as a controlled variable rather than an unstated assumption.
+
+\section*{Acknowledgment}
+[Funding and thanks.] In accordance with IEEE policy on AI-generated content, we disclose that Claude (Anthropic), a large language model, was used to draft and revise the manuscript text in all sections; to write the model, training, fault-injection, statistical-analysis and plotting code that produced the reported results, Figs.~\ref{fig:examples}--\ref{fig:cost} and Table~\ref{tab:seeds}; and to assist in planning the experiments. The authors directed the work, ran the experiments on their own hardware, and checked all reported numbers against the recorded outputs. [Rishie, Vatti: confirm every clause is accurate before submission; edit, do not delete.]
+
+\begin{thebibliography}{15}
+\bibitem{vatti2022} C.~S. Vatti, R.~M~B, P.~R.~T. Reddy and A.~Acharyya, ``A hierarchical fault-tolerant and cost effective framework for RRAM based neural computing systems,'' \emph{IEEE Trans. Circuits Syst. II, Exp. Briefs}, vol.~69, no.~3, pp.~684--688, Mar. 2022, doi: 10.1109/TCSII.2022.3144193.
+\bibitem{xia2018} L.~Xia et al., ``Stuck-at fault tolerance in RRAM computing systems,'' \emph{IEEE J. Emerg. Sel. Topics Circuits Syst.}, vol.~8, no.~1, pp.~102--115, Mar. 2018, doi: 10.1109/JETCAS.2017.2776980.
+\bibitem{chen2015} C.-Y. Chen et al., ``RRAM defect modeling and failure analysis based on March test and a novel squeeze-search scheme,'' \emph{IEEE Trans. Comput.}, vol.~64, no.~1, pp.~180--190, Jan. 2015.
+\bibitem{xia2019} L.~Xia, M.~Liu, X.~Ning, K.~Chakrabarty and Y.~Wang, ``Fault-tolerant training enabled by on-line fault detection for RRAM-based neural computing systems,'' \emph{IEEE Trans. Comput.-Aided Design Integr. Circuits Syst.}, vol.~38, no.~9, pp.~1611--1624, Sep. 2019, doi: 10.1109/TCAD.2018.2855145.
+\bibitem{vatti2023} C.~S. Vatti, S.~D.~Y~V, A.~Nimbekar and A.~Acharyya, ``Digital twin based fault-tolerance framework for RRAM based neural computing systems,'' in \emph{Proc. IEEE 66th Int. Midwest Symp. Circuits Syst. (MWSCAS)}, Tempe, AZ, USA, 2023, pp.~551--555, doi: 10.1109/MWSCAS57524.2023.10405988.
+\bibitem{zhang2020} B.~Zhang, N.~Uysal, D.~Fan and R.~Ewetz, ``Handling stuck-at-fault defects using matrix transformation for robust inference of DNNs,'' \emph{IEEE Trans. Comput.-Aided Design Integr. Circuits Syst.}, vol.~39, no.~10, pp.~2448--2460, Oct. 2020, doi: 10.1109/TCAD.2019.2944582.
+\bibitem{liu2017} C.~Liu, M.~Hu, J.~P. Strachan and H.~Li, ``Rescuing memristor-based neuromorphic design with high defects,'' in \emph{Proc. 54th ACM/EDAC/IEEE Design Autom. Conf. (DAC)}, 2017, pp.~1--6, doi: 10.1145/3061639.3062310.
+\bibitem{chen2017} L.~Chen, J.~Li, Y.~Chen, Q.~Deng, J.~Shen, X.~Liang and L.~Jiang, ``Accelerator-friendly neural-network training: Learning variations and defects in RRAM crossbar,'' in \emph{Proc. Design, Autom. Test Europe (DATE)}, 2017, pp.~19--24, doi: 10.23919/DATE.2017.7926952.
+\bibitem{xu2020} Q.~Xu, S.~Chen, H.~Geng, B.~Yuan, B.~Yu, F.~Wu and Z.~Huang, ``Fault tolerance in memristive crossbar-based neuromorphic computing systems,'' \emph{Integration, the VLSI Journal}, vol.~70, pp.~70--79, 2020.
+\bibitem{vatti2025} C.~S. Vatti, S.~D.~Y~V, R.~Purkait and A.~Acharyya, ``Generative AI based test methodology for fault-tolerant RRAM based neural computing systems,'' in \emph{Proc. IEEE Int. Midwest Symp. Circuits Syst. (MWSCAS)}, 2025.
+\bibitem{kannan2015} S.~Kannan, N.~Karimi, R.~Karri and O.~Sinanoglu, ``Modeling, detection, and diagnosis of faults in multilevel memristor memories,'' \emph{IEEE Trans. Comput.-Aided Design Integr. Circuits Syst.}, vol.~34, no.~5, pp.~822--834, May 2015, doi: 10.1109/TCAD.2015.2394434.
+\bibitem{wang2020} J.~Wang, C.~Xu, Z.~Yang, J.~Zhang and X.~Li, ``Deformable convolutional networks for efficient mixed-type wafer defect pattern recognition,'' \emph{IEEE Trans. Semicond. Manuf.}, 2020, doi: 10.1109/TSM.2020.3020985.
+\bibitem{yadav2023} D.~N. Yadav, P.~L. Thangkhiew, S.~Chakraborty and I.~Sengupta, ``Efficient grouping approach for fault tolerant weight mapping in memristive crossbar array,'' \emph{Memories -- Materials, Devices, Circuits and Systems}, vol.~4, art. no.~100045, 2023, doi: 10.1016/j.memori.2023.100045.
+\bibitem{park2023} S.~Park and C.~You, ``Deep convolutional generative adversarial networks-based data augmentation method for classifying class-imbalanced defect patterns in wafer bin map,'' \emph{Applied Sciences}, vol.~13, no.~9, art. no.~5507, 2023, doi: 10.3390/app13095507.
+\bibitem{moran1950} P.~A.~P. Moran, ``Notes on continuous stochastic phenomena,'' \emph{Biometrika}, vol.~37, no.~1/2, pp.~17--23, 1950.
+\end{thebibliography}
+
+\end{document}
