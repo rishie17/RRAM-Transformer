@@ -19,9 +19,12 @@ from benchmark.run_night1 import MLP, Yadav, accuracy, eval_with_weights, mnist,
 
 CHANCE_BAND = (0.095, 0.115)   # MNIST single-class frequencies live here
 FAILS: list[str] = []
+N_CHECKS = 0
 
 
 def check(name, ok, detail=""):
+    global N_CHECKS
+    N_CHECKS += 1
     print(f"  [{'PASS' if ok else 'FAIL'}] {name}  {detail}", flush=True)
     if not ok:
         FAILS.append(name)
@@ -149,6 +152,9 @@ def main() -> None:
     assert_not_degenerate("dose response", accs[1:])
 
     print("\n" + "=" * 60)
+    from paper.numbers import put
+    put("harness.tests_passed", not FAILS, n_checks=N_CHECKS, n_failed=len(FAILS),
+        producer="python tests/test_harness.py")
     if FAILS:
         print(f"FAILED ({len(FAILS)}): {', '.join(FAILS)}")
         sys.exit(1)

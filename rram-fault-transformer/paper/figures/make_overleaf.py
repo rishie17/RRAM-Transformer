@@ -17,6 +17,7 @@ import sys
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import matplotlib.ticker
 import numpy as np
 from matplotlib.colors import ListedColormap
 from matplotlib.patches import Patch
@@ -52,13 +53,14 @@ plt.rcParams.update({
 })
 
 
-def save(fig, name):
+def save(fig, name, out=None):
+    out = out or OUT
     w, h = fig.get_size_inches()
     assert w <= W + 1e-6 and h <= HMAX + 1e-6, (name, w, h)
-    fig.savefig(f"{OUT}/{name}.pdf")
-    fig.savefig(f"{OUT}/{name}.png", dpi=200)
+    fig.savefig(f"{out}/{name}.pdf")
+    fig.savefig(f"{out}/{name}.png", dpi=200)
     plt.close(fig)
-    print(f"wrote {OUT}/{name}.pdf (+png), {w:.2f} x {h:.2f} in")
+    print(f"wrote {out}/{name}.pdf (+png), {w:.2f} x {h:.2f} in")
 
 
 def tidy(ax):
@@ -125,13 +127,10 @@ def fig_calibration():
     return {"n_seeds": get("knob.clustering_got")["n_seeds"]}
 
 
-def fig_main():
-    r = np.load("benchmark/pilot_raw.npz")
-    stats = get("pilot.stats")
-    assert stats["defect_rate"] == 0.05, "pilot_raw.npz is expected to hold the dr 0.05 run"
-    assert np.allclose(r["floor"].mean(0), get("pilot.floor_mean")["value"])
+def pilot_panel(ax, path, legend=True):
+    """Faint per-repeat points + mean +- 95% bootstrap CI (the pilot's own routine)."""
+    r = np.load(path)
     x = r["produced_I"]
-    fig, ax = plt.subplots(figsize=(W, 2.1), layout="constrained")
     cis = {}
     for key, name, c, dx in (("floor", "unmitigated", VERM, -0.002),
                              ("fault_aware", "fault-aware training", BLUE, 0.002)):
@@ -143,11 +142,37 @@ def fig_main():
         ax.errorbar(x + dx, ci[:, 0], yerr=[ci[:, 0] - ci[:, 1], ci[:, 2] - ci[:, 0]],
                     fmt="o-", ms=2.8, lw=0.8, capsize=1.8, color=c, label=name)
     ax.set_xlabel("produced map-level Moran's $I$")
-    ax.set_ylabel("accuracy (%)")
-    ax.legend(frameon=False, loc="lower left")
+    if legend:
+        ax.legend(frameon=False, loc="lower left")
     tidy(ax)
-    save(fig, "fig_main")
     return {"repeats": int(r["floor"].shape[0]), "conditions": int(len(x)), "ci": cis}
+
+
+def fig_main():
+    stats = get("pilot.stats")
+    assert stats["defect_rate"] == 0.05, "pilot_raw.npz is expected to hold the dr 0.05 run"
+    assert np.allclose(np.load("benchmark/pilot_raw.npz")["floor"].mean(0),
+                       get("pilot.floor_mean")["value"])
+    fig, ax = plt.subplots(figsize=(W, 2.1), layout="constrained")
+    m = pilot_panel(ax, "benchmark/pilot_raw.npz")
+    ax.set_ylabel("accuracy (%)")
+    save(fig, "fig_main")
+    return m
+
+
+def fig_pilot_panels(name, paths, out):
+    """One panel per defect rate, side by side, shared styling with fig_main."""
+    fig, axes = plt.subplots(1, len(paths), figsize=(W, 2.0), layout="constrained")
+    res = {}
+    for n, (ax, (lab, path)) in enumerate(zip(axes, paths)):
+        res[lab] = pilot_panel(ax, path, legend=(n == 0))
+        label(ax, f"({'ab'[n]}) {lab}")
+    axes[0].set_ylabel("accuracy (%)")
+    for ax in axes:
+        ax.xaxis.set_major_locator(matplotlib.ticker.MultipleLocator(0.1))
+    axes[0].legend(frameon=False, loc="lower left", fontsize=6.5)
+    save(fig, name, out)
+    return res
 
 
 METRICS = [  # NUMBERS key, label, decimals
@@ -202,5 +227,18 @@ def main() -> None:
     bank_invariance(stats)
 
 
+def strengthen() -> None:
+    out = "paper/strengthen"
+    os.makedirs(out, exist_ok=True)
+    for name, runs in (
+        ("fig_main", [("dr 0.05", "benchmark/pilot_raw.npz"),
+                      ("dr 0.10", "benchmark/pilot_raw_dr0.1_rerun.npz")]),
+        ("fig_fmnist", [("dr 0.05", "benchmark/pilot_raw_fmnist_dr0.05.npz"),
+                        ("dr 0.10", "benchmark/pilot_raw_fmnist_dr0.1.npz")])):
+        res = fig_pilot_panels(name, runs, out)
+        for lab, m in res.items():
+            print(name, lab, {k: np.round(v[:, 0], 2).tolist() for k, v in m["ci"].items()})
+
+
 if __name__ == "__main__":
-    main()
+    strengthen() if "--strengthen" in sys.argv else main()

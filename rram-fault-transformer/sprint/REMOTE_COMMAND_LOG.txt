@@ -25,3 +25,4 @@
 # All writes under ~/memrooster/. No sudo.
 2026-10-04T13:16:59Z  relaunch same command after a SyntaxError at import (no evaluation had run)
 2026-10-04T13:17:27Z  rsync back paper/NUMBERS.json, paper/figures/fig_seeds.png, sprint/GATE_B.md, logs/gate_b.log (read-only on remote)
+2026-10-05T10:39:35Z  ssh ... ls ~/memrooster/logs; grep 'discriminative LR' ~/memrooster/logs/*scr_2*.log  (read-only, project dir; strengthen A5)
