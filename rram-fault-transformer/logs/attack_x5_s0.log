@@ -1,0 +1,18 @@
+seed 0: clean 97.88  FA(iid) 97.29
+  repeat 1/12
+  repeat 2/12
+  repeat 3/12
+  repeat 4/12
+  repeat 5/12
+  repeat 6/12
+  repeat 7/12
+  repeat 8/12
+  repeat 9/12
+  repeat 10/12
+  repeat 11/12
+  repeat 12/12
+wrote benchmark/attack_raw/x5_s0.npz
+  floor: orig [86.54, 86.94, 84.2]
+  floor: perm [87.65, 86.57, 86.41]  delta_perm(last) -2.21
+  fa: orig [94.4, 93.9, 93.35]
+  fa: perm [94.34, 94.2, 94.34]  delta_perm(last) -0.99

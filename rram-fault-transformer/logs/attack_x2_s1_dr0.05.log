@@ -1,0 +1,18 @@
+seed 1: clean 97.68  FA(iid) 97.28
+  repeat 1/12
+  repeat 2/12
+  repeat 3/12
+  repeat 4/12
+  repeat 5/12
+  repeat 6/12
+  repeat 7/12
+  repeat 8/12
+  repeat 9/12
+  repeat 10/12
+  repeat 11/12
+  repeat 12/12
+wrote benchmark/attack_raw/x2_s1_dr0.05.npz
+  floor: orig [82.68, 84.78, 88.32, 82.82, 82.43, 84.87, 80.06, 80.79, 82.68]
+  floor: perm [84.82, 86.3, 86.3, 84.35, 86.14, 85.45, 84.0, 86.12, 84.38]  delta_perm(last) -1.70
+  fa: orig [93.11, 94.09, 94.14, 92.52, 93.28, 93.1, 92.67, 91.82, 92.53]
+  fa: perm [93.44, 93.86, 94.39, 93.52, 94.19, 93.94, 93.78, 94.34, 93.78]  delta_perm(last) -1.25

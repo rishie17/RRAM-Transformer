@@ -1,0 +1,19 @@
+  SKIP checkpoints/seed_scr_2_crashed/best.pt: 1 epochs, did not converge
+  SKIP checkpoints/seed_scr_2_partial_killed/best.pt: 3 epochs, did not converge
+
+## Job 2a — seed aggregation
+
+2026-09-30 07:12 · commit 0f4511cbf6 · 3 samples per clustering level
+
+**n = 3 pretrained, 3 scratch.** `seed_scr_2` crashed with a CUDA error and its retry was stopped to free the GPU, so the scratch arm is one short.
+
+  evaluating checkpoints/seed_pre_1/best.pt
+/home/rishie/projects/memrooster/rram-fault-transformer/model/transformer.py:85: UserWarning: enable_nested_tensor is True, but self.use_nested_tensor is False because encoder_layer.norm_first was True
+  self.blocks = nn.TransformerEncoder(encoder_layer, num_layers=n_layers)
+[W930 07:16:29.535006748 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 155189248 bytes (free: 0, total: 4294443008).
+[W930 07:19:23.727146438 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 216006656 bytes (free: 0, total: 4294443008).
+[W930 07:21:41.074257785 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 264241152 bytes (free: 0, total: 4294443008).
+[W930 07:24:20.584566743 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 304087040 bytes (free: 0, total: 4294443008).
+[W930 07:25:49.739026913 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 337641472 bytes (free: 0, total: 4294443008).
+[W930 07:27:46.692576591 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 369098752 bytes (free: 0, total: 4294443008).
+[W930 07:31:25.944714400 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 398458880 bytes (free: 0, total: 4294443008).

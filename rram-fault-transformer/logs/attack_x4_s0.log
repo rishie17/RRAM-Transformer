@@ -1,0 +1,18 @@
+seed 0: clean 97.88  FA(pool) 97.27
+  repeat 1/12
+  repeat 2/12
+  repeat 3/12
+  repeat 4/12
+  repeat 5/12
+  repeat 6/12
+  repeat 7/12
+  repeat 8/12
+  repeat 9/12
+  repeat 10/12
+  repeat 11/12
+  repeat 12/12
+wrote benchmark/attack_raw/x4_s0.npz
+  floor: orig [83.71, 83.16, 85.49, 82.01, 78.98, 79.99, 76.84, 76.05, 78.93]
+  floor: perm [83.63, 81.97, 83.63, 84.33, 84.95, 84.3, 81.72, 83.38, 83.19]  delta_perm(last) -4.26
+  fa: orig [93.65, 93.28, 94.19, 93.16, 93.51, 93.01, 93.62, 92.47, 93.39]
+  fa: perm [93.87, 93.12, 92.85, 93.05, 93.28, 93.27, 93.05, 93.57, 92.81]  delta_perm(last) +0.58

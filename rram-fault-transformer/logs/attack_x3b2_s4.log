@@ -1,0 +1,18 @@
+seed 4: clean 97.88  FA(iid) 97.30
+  repeat 1/12
+  repeat 2/12
+  repeat 3/12
+  repeat 4/12
+  repeat 5/12
+  repeat 6/12
+  repeat 7/12
+  repeat 8/12
+  repeat 9/12
+  repeat 10/12
+  repeat 11/12
+  repeat 12/12
+wrote benchmark/attack_raw/x3b2_s4.npz
+  floor: orig [81.95, 72.65]
+  floor: perm [82.29, 84.5]  delta_perm(last) -11.86
+  fa: orig [92.15, 88.74]
+  fa: perm [91.72, 93.6]  delta_perm(last) -4.86

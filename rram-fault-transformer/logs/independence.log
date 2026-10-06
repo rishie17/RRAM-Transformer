@@ -1,0 +1,41 @@
+
+# Day 6 — knob tracking and independence across seeds
+
+2026-09-28 06:56 · commit 0f4511cbf6 · 3 maps per point · n=3 pretrained, n=2 scratch
+
+  checkpoints/seed_pre_1/best.pt
+/home/rishie/projects/memrooster/rram-fault-transformer/model/transformer.py:85: UserWarning: enable_nested_tensor is True, but self.use_nested_tensor is False because encoder_layer.norm_first was True
+  self.blocks = nn.TransformerEncoder(encoder_layer, num_layers=n_layers)
+  checkpoints/seed_pre_2/best.pt
+  checkpoints/seed_pre_3/best.pt
+  checkpoints/seed_scr_1/best.pt
+  checkpoints/seed_scr_3/best.pt
+## 1 — knob tracking (pretrained, mean ± s.d. over seeds)
+
+| requested clustering | 0.00 | 0.10 | 0.20 | 0.30 | 0.40 |
+|---|---|---|---|---|---|
+| produced Moran's I | 0.030 ± 0.011 | 0.110 ± 0.025 | 0.191 ± 0.004 | 0.288 ± 0.012 | 0.380 ± 0.021 |
+
+- clustering slope **0.879 ± 0.024**, r **0.9952 ± 0.0018**
+- defect-rate slope **0.972 ± 0.004**, r **0.9992 ± 0.0011**
+
+## 2 — knob independence: produced defect rate while clustering sweeps
+
+Requested defect rate held at **0.10** throughout. The simulator is swept over its own contiguity parameter; the i.i.d. baseline has no clustering input at all.
+
+| source | produced defect rate across the sweep | max deviation from request |
+|---|---|---|
+| **generator (pretrained)** | 0.1007 · 0.1018 · 0.1033 · 0.1009 · 0.1022 | **0.0033** |
+| simulator | 0.0996 · 0.0996 · 0.0996 · 0.0996 · 0.0996 | **0.0004** |
+| i.i.d. | 0.0996 · 0.0996 · 0.0996 · 0.0996 · 0.0996 | **0.0004** |
+| generator (scratch) | 0.1001 · 0.1034 · 0.1069 · 0.1090 · 0.1021 | **0.0090** |
+
+| source | produced Moran's I across the sweep | range covered |
+|---|---|---|
+| **generator (pretrained)** | 0.030 · 0.110 · 0.191 · 0.288 · 0.380 | **0.350** |
+| simulator | 0.090 · 0.230 · 0.344 · 0.456 · 0.590 | **0.500** |
+| i.i.d. | 0.005 · -0.000 · 0.014 · -0.002 · -0.009 | **0.023** |
+
+The simulator can be made to produce clustered maps, but only by turning a parameter that is not the statistic itself — and its defect rate moves while it does. The i.i.d. baseline cannot vary clustering at all. Only the generator takes the target statistic as an input.
+
+Wrote NUMBERS.json keys for knob tracking and independence.

@@ -1,0 +1,105 @@
+  SKIP checkpoints/seed_scr_2_crashed/best.pt: 1 epochs, did not converge
+  SKIP checkpoints/seed_scr_2_partial_killed/best.pt: 3 epochs, did not converge
+
+## Job 2a — seed aggregation
+
+2026-09-27 06:31 · commit 4eb09c2c91 · 3 samples per clustering level
+
+**n = 3 pretrained, 2 scratch.** `seed_scr_2` crashed with a CUDA error and its retry was stopped to free the GPU, so the scratch arm is one short.
+
+  evaluating checkpoints/seed_pre_1/best.pt
+/home/rishie/projects/memrooster/rram-fault-transformer/model/transformer.py:85: UserWarning: enable_nested_tensor is True, but self.use_nested_tensor is False because encoder_layer.norm_first was True
+  self.blocks = nn.TransformerEncoder(encoder_layer, num_layers=n_layers)
+[W927 06:32:23.192454581 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 155189248 bytes (free: 0, total: 4294443008).
+[W927 06:33:10.579979145 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 216006656 bytes (free: 0, total: 4294443008).
+[W927 06:34:11.235540445 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 264241152 bytes (free: 0, total: 4294443008).
+[W927 06:34:56.929750717 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 304087040 bytes (free: 0, total: 4294443008).
+[W927 06:35:32.775620898 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 337641472 bytes (free: 0, total: 4294443008).
+[W927 06:36:05.259431344 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 369098752 bytes (free: 0, total: 4294443008).
+[W927 06:37:13.290814206 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 398458880 bytes (free: 0, total: 4294443008).
+[W927 06:37:59.674949998 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 423624704 bytes (free: 0, total: 4294443008).
+[W927 06:38:39.933071067 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 448790528 bytes (free: 0, total: 4294443008).
+[W927 06:39:26.854743295 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 471859200 bytes (free: 0, total: 4294443008).
+[W927 06:40:03.974020022 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 492830720 bytes (free: 0, total: 4294443008).
+  evaluating checkpoints/seed_pre_2/best.pt
+[W927 06:41:36.277312323 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 155189248 bytes (free: 0, total: 4294443008).
+[W927 06:42:21.261747105 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 216006656 bytes (free: 0, total: 4294443008).
+[W927 06:43:18.387216785 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 264241152 bytes (free: 0, total: 4294443008).
+[W927 06:44:04.642029650 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 304087040 bytes (free: 0, total: 4294443008).
+[W927 06:44:39.955768392 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 337641472 bytes (free: 0, total: 4294443008).
+[W927 06:45:12.481085177 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 369098752 bytes (free: 0, total: 4294443008).
+[W927 06:46:21.400671449 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 398458880 bytes (free: 0, total: 4294443008).
+[W927 06:46:59.946175996 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 423624704 bytes (free: 0, total: 4294443008).
+[W927 06:47:33.399853807 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 448790528 bytes (free: 0, total: 4294443008).
+[W927 06:48:03.863156696 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 471859200 bytes (free: 0, total: 4294443008).
+[W927 06:48:30.855986891 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 492830720 bytes (free: 0, total: 4294443008).
+  evaluating checkpoints/seed_pre_3/best.pt
+[W927 06:50:52.122747694 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 155189248 bytes (free: 0, total: 4294443008).
+[W927 06:51:56.974856332 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 216006656 bytes (free: 0, total: 4294443008).
+[W927 06:52:51.949795452 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 264241152 bytes (free: 0, total: 4294443008).
+[W927 06:53:37.837536427 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 304087040 bytes (free: 0, total: 4294443008).
+[W927 06:54:16.509132302 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 337641472 bytes (free: 0, total: 4294443008).
+[W927 06:54:51.676581808 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 369098752 bytes (free: 0, total: 4294443008).
+[W927 06:56:06.043709786 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 398458880 bytes (free: 0, total: 4294443008).
+[W927 06:56:45.286129350 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 423624704 bytes (free: 0, total: 4294443008).
+[W927 06:57:18.085237239 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 448790528 bytes (free: 0, total: 4294443008).
+[W927 06:57:47.119001242 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 471859200 bytes (free: 0, total: 4294443008).
+[W927 06:58:14.879405936 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 492830720 bytes (free: 0, total: 4294443008).
+  evaluating checkpoints/seed_scr_1/best.pt
+[W927 06:59:49.024734101 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 155189248 bytes (free: 0, total: 4294443008).
+[W927 07:00:49.021215375 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 216006656 bytes (free: 0, total: 4294443008).
+[W927 07:01:34.989272858 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 264241152 bytes (free: 0, total: 4294443008).
+[W927 07:02:42.119715871 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 304087040 bytes (free: 0, total: 4294443008).
+[W927 07:03:38.874677874 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 337641472 bytes (free: 0, total: 4294443008).
+[W927 07:04:13.610727583 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 369098752 bytes (free: 0, total: 4294443008).
+[W927 07:05:05.051340618 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 398458880 bytes (free: 0, total: 4294443008).
+[W927 07:05:50.455320770 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 423624704 bytes (free: 0, total: 4294443008).
+[W927 07:06:19.996855161 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 448790528 bytes (free: 0, total: 4294443008).
+[W927 07:06:51.486272202 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 471859200 bytes (free: 0, total: 4294443008).
+[W927 07:07:22.849000805 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 492830720 bytes (free: 0, total: 4294443008).
+  evaluating checkpoints/seed_scr_3/best.pt
+[W927 07:08:51.268189731 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 155189248 bytes (free: 0, total: 4294443008).
+[W927 07:09:42.170990848 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 216006656 bytes (free: 0, total: 4294443008).
+[W927 07:10:31.724315693 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 264241152 bytes (free: 0, total: 4294443008).
+[W927 07:11:08.838573038 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 304087040 bytes (free: 0, total: 4294443008).
+[W927 07:11:40.042156577 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 337641472 bytes (free: 0, total: 4294443008).
+[W927 07:12:13.925776158 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 369098752 bytes (free: 0, total: 4294443008).
+[W927 07:12:45.155348099 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 398458880 bytes (free: 0, total: 4294443008).
+[W927 07:13:20.633892315 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 423624704 bytes (free: 0, total: 4294443008).
+[W927 07:14:26.740634178 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 448790528 bytes (free: 0, total: 4294443008).
+[W927 07:15:11.965695606 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 471859200 bytes (free: 0, total: 4294443008).
+[W927 07:15:50.071847117 CUDACachingAllocator.cpp:3933] memory allocation failed with OOM on device 0 while trying to allocate 492830720 bytes (free: 0, total: 4294443008).
+| metric | pretrained (n=3) | scratch (n=2) |
+|---|---|---|
+| defect_rate_error | 0.0037 ± 0.0016 | 0.0079 ± 0.0052 |
+| coupling_adjacency | 0.9940 ± 0.0028 | 0.8668 ± 0.0434 |
+| clustering_corr | 0.9986 ± 0.0005 | 0.9829 ± 0.0051 |
+| clustering_slope | 0.9512 ± 0.0083 | 0.9611 ± 0.0895 |
+| fault_type_tv | 0.0495 ± 0.0164 | 0.0359 ± 0.0040 |
+| sa1_sa0 | 4.8153 ± 2.0554 | 4.5937 ± 0.5482 |
+| epochs_to_stop | 27.7 ± 11.6 | 35.0 ± 4.2 |
+
+Raw stopping epochs: pretrained [40, 17, 26], scratch [38, 32]
+
+### Does 'pretrained converges faster' survive?
+
+- pretrained 27.7 ± 11.6 (range 16.1–39.3)
+- scratch 35.0 ± 4.2 (range 30.8–39.2)
+
+**DROP THE CLAIM** — ±1 s.d. intervals overlap.
+Reporting the means alone would misrepresent a spread this wide. The convergence-speed claim does not appear in the paper.
+
+### Which gaps survive the error bars?
+
+| metric | gap | larger s.d. | survives |
+|---|---|---|---|
+| defect_rate_error | 0.0043 | 0.0052 | no |
+| coupling_adjacency | 0.1272 | 0.0434 | **yes** |
+| clustering_corr | 0.0157 | 0.0051 | **yes** |
+| clustering_slope | 0.0100 | 0.0895 | no |
+| fault_type_tv | 0.0136 | 0.0164 | no |
+| sa1_sa0 | 0.2216 | 2.0554 | no |
+
+Criterion: gap exceeds 2x the larger standard deviation. With n=3/2 this is a crude screen, not a test.
+
+Wrote `paper/figures/fig_seeds.png`
