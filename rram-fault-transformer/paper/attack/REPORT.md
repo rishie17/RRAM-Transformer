@@ -72,3 +72,12 @@ untouched.
 **Data:**
 - `benchmark/attack_raw/*.npz` (26 runs plus the determinism check)
 - `benchmark/attack_banks/*.npy` (generated and permuted banks; A40 outputs md5-verified locally)
+
+## A40 cleanup: not done
+- **Every remote artefact is verified locally.** All 209 files under `~/memrooster` on the A40 (excluding
+  `.venv` and `__pycache__`) have checksum-verified local copies: 165 are identical to repo files and 44
+  were copied to `archive/a40/`.
+- **The deletion list is recorded** in `sprint/A40_CLEANUP_MANIFEST.txt`.
+- **Deleting the directory was blocked** by this session's permission policy (interference with workloads
+  on a shared server). It is left for you to run or approve. The command would be `rm -rf ~/memrooster` on
+  that host. It is about 8 GB, including the venv.
