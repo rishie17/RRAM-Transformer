@@ -1,0 +1,5 @@
+{"device": "NVIDIA GeForce RTX 3050 Laptop GPU (4.29 GB, WSL2)",
+ "batches": {"1": {"maps_per_s": 0.09521503909472816, "seconds": 42.010170221328735, "maps": 4, "peak_gb": 0.195},
+             "32": {"error": "did not complete: allocator OOM warnings, spilled to WSL shared memory; stopped after ~25 min without finishing 32 maps (< ~0.02 maps/s)"},
+             "128": {"error": "not attempted: batch 32 already exceeded device memory"}},
+ "source": "python -m benchmark.attack_banks --throughput, 2026-10-06 06:48-07:13 UTC; process stopped manually"}
