@@ -1,0 +1,73 @@
+
+## Job 2a — seed aggregation
+
+2026-09-30 13:04 · commit d3a49adca4 · 3 samples per clustering level
+
+**n = 3 pretrained, 3 scratch.** `seed_scr_2` crashed with a CUDA error and its retry was stopped to free the GPU, so the scratch arm is one short.
+
+  evaluating checkpoints/seed_pre_1/best.pt
+/home/saksham/memrooster/.venv/lib/python3.12/site-packages/torch/nn/modules/transformer.py:385: UserWarning: enable_nested_tensor is True, but self.use_nested_tensor is False because encoder_layer.norm_first was True
+  warnings.warn(
+  evaluating checkpoints/seed_pre_2/best.pt
+  evaluating checkpoints/seed_pre_3/best.pt
+  evaluating checkpoints/seed_scr_1/best.pt
+  evaluating checkpoints/seed_scr_2/best.pt
+  evaluating checkpoints/seed_scr_3/best.pt
+### Per-seed values (reviewer asked for these, not just mean +/- s.d.)
+
+**pretrained** (n=3)
+| metric | seed 1 | seed 2 | seed 3 |
+|---|---|---|---|
+| defect_rate_error | 0.0034 | 0.0043 | 0.0008 |
+| coupling_adjacency | 1.0000 | 0.9961 | 0.9968 |
+| clustering_corr | 0.9964 | 0.9937 | 0.9982 |
+| clustering_slope | 0.9219 | 0.8978 | 1.0319 |
+| fault_type_tv | 0.0744 | 0.0645 | 0.0385 |
+| sa1_sa0 | 7.0645 | 5.3474 | 6.3718 |
+
+**scratch** (n=3)
+| metric | seed 1 | seed 2 | seed 3 |
+|---|---|---|---|
+| defect_rate_error | 0.0102 | 0.0070 | 0.0083 |
+| coupling_adjacency | 0.8721 | 0.9410 | 0.9037 |
+| clustering_corr | 0.9964 | 0.9922 | 0.9871 |
+| clustering_slope | 0.9770 | 0.8959 | 0.9247 |
+| fault_type_tv | 0.0364 | 0.0297 | 0.0491 |
+| sa1_sa0 | 3.7902 | 4.5614 | 4.1600 |
+
+| metric | pretrained (n=3) | scratch (n=3) |
+|---|---|---|
+| defect_rate_error | 0.0028 ± 0.0018 | 0.0085 ± 0.0016 |
+| coupling_adjacency | 0.9976 ± 0.0021 | 0.9056 ± 0.0345 |
+| clustering_corr | 0.9961 ± 0.0023 | 0.9919 ± 0.0046 |
+| clustering_slope | 0.9505 ± 0.0715 | 0.9325 ± 0.0411 |
+| fault_type_tv | 0.0591 ± 0.0186 | 0.0384 ± 0.0098 |
+| sa1_sa0 | 6.2612 ± 0.8639 | 4.1705 ± 0.3857 |
+| epochs_to_stop | 27.7 ± 11.6 | 36.7 ± 4.2 |
+
+Raw stopping epochs: pretrained [40, 17, 26], scratch [38, 40, 32]
+
+### Does 'pretrained converges faster' survive?
+
+- pretrained 27.7 ± 11.6 (range 16.1–39.3)
+- scratch 36.7 ± 4.2 (range 32.5–40.8)
+
+**DROP THE CLAIM** — ±1 s.d. intervals overlap.
+Reporting the means alone would misrepresent a spread this wide. The convergence-speed claim does not appear in the paper.
+
+### Exact permutation test (all splits, one-sided)
+
+n = 3 pretrained vs 3 scratch -> **20 splits**, minimum achievable one-sided p = 1/20 = **0.050**.
+
+| metric | pretrained | scratch | observed gap | exact p | p<=0.05 |
+|---|---|---|---|---|---|
+| defect_rate_error | 0.0028 | 0.0085 | -0.0057 | **0.100** | no |
+| coupling_adjacency | 0.9976 | 0.9056 | +0.0920 | **0.100** | no |
+| clustering_corr | 0.9961 | 0.9919 | +0.0042 | **0.200** | no |
+| clustering_slope | 0.9505 | 0.9325 | +0.0180 | **0.800** | no |
+| fault_type_tv | 0.0591 | 0.0384 | +0.0207 | **0.200** | no |
+| sa1_sa0 | 6.2612 | 4.1705 | +2.0907 | **0.100** | no |
+
+Two-sided in effect (|difference| >= |observed|). Every per-seed value is listed above the table so a reader can check separation directly.
+
+Wrote `paper/figures/fig_seeds.png`

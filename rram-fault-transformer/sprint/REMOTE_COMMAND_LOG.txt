@@ -39,3 +39,6 @@
 2026-10-06T06:41:39Z  rsync benchmark/attack_banks.py; CUDA_VISIBLE_DEVICES=4 python -m benchmark.attack_banks --throughput (A15)
 2026-10-06T06:41:50Z  nohup attack_banks --job x3b1/x3b2/x4pool --n 500 --batch 32 on GPUs 4/5/6 (X3 banks, X4 pool)
 2026-10-06T07:13:35Z  rsync back benchmark/attack_banks/x*.npy + throughput json (md5 verified)
+2026-10-06T07:32:37Z  ssh ... git rev-parse --show-toplevel; ls -la ~/memrooster; du -sh; find file count (read-only, cleanup inventory)
+2026-10-06T07:32:58Z  ssh ... md5sum of every file under ~/memrooster except .venv and __pycache__ (read-only manifest, 209 files)
+2026-10-06T07:33:21Z  rsync --files-from (44 files without an identical local copy) ~/memrooster/ -> local archive/a40/ (read-only on remote)

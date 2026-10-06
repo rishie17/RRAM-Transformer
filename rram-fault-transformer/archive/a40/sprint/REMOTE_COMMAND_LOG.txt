@@ -1,0 +1,9 @@
+# Remote command log — saksham@192.168.51.69
+# Every command executed on the remote, with timestamp. For the server owner on request.
+# Containment: only ~/memrooster/ is written; no sudo; no reads outside the project dir.
+
+2026-09-29T09:30:59Z  [local] ssh-keygen -t ed25519 (local only, no remote access yet)
+2026-09-29T09:40:34Z  ssh saksham@192.168.51.69 'hostname; pwd; nvidia-smi'
+2026-09-29T09:40:34Z  ssh saksham@192.168.51.69 'df -h $HOME; python3 -V; which sbatch srun squeue; free -g; nproc'
+# Both read-only. No writes, no sudo, no reads outside $HOME. nvidia-smi shows other
+# users' VRAM by necessity (rule 5); free-VRAM read only, process list NOT inspected.
